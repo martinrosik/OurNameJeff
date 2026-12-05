@@ -104,12 +104,8 @@ namespace ResortEmpire.Game
         public static string Status(ResortGame game)
         {
             int wave = game.CurrentWaveIndex + 1;
-            bool vip = game.CurrentWave != null && game.CurrentWave.IsVip;
             switch (game.Phase)
             {
-                case GamePhase.WaveActive when vip: return "VIP VISIT IN PROGRESS";
-                case GamePhase.WaveResolving when vip: return "VIP GUESTS LEAVING";
-                case GamePhase.WaveComplete when vip: return VipVisitCompleteTitle;
                 case GamePhase.AwaitingWave: return game.HasNextWave ? "READY FOR GUESTS" : AllWavesPlayedTitle;
                 case GamePhase.WaveIncoming: return "BOAT ARRIVING";
                 case GamePhase.WaveActive: return $"WAVE {wave} IN PROGRESS";
@@ -126,13 +122,15 @@ namespace ResortEmpire.Game
         public const string HomeHint = "Check what the guests will need. Tap a building to move a Worker.";
         public const string ForecastNote = "Each number is how many guests will need that service. One building always stays without a Worker.";
 
-        public static string WelcomeGuestsForWave(WaveForecast forecast) =>
-            forecast.IsVip ? "WELCOME VIPS\n<size=65%>Bonus visit</size>" : $"{WelcomeGuestsLabel}\n<size=65%>Wave {forecast.WaveNumber}</size>";
+        public static string WelcomeGuestsForWave(WaveForecast forecast) => $"{WelcomeGuestsLabel}\n<size=65%>Wave {forecast.WaveNumber}</size>";
 
-        public static string ForecastTitle(WaveForecast forecast) => forecast.IsVip ? $"NEXT: {VipVisitTitle}" : $"NEXT: WAVE {forecast.WaveNumber}";
+        public static string ForecastTitle(WaveForecast forecast) => $"NEXT: WAVE {forecast.WaveNumber}";
 
-        public static string ForecastGuests(WaveForecast forecast) =>
-            forecast.IsVip ? $"{forecast.Guests} VIP guests are coming" : $"{forecast.Guests} guests are coming";
+        public static string ForecastGuests(WaveForecast forecast) => $"{forecast.Guests} guests are coming";
+
+        /// <summary>VIP guests: "12 guests + 4 VIPs are coming" once the player accepted a VIP group for this wave.</summary>
+        public static string ForecastGuests(WaveForecast forecast, int vips) =>
+            vips > 0 ? $"{forecast.Guests} guests + {Colored($"{vips} VIPs", GreyboxPalette.StarEarnedOutline)} are coming" : ForecastGuests(forecast);
 
         public static string ForecastDemand(ResortGame game, NeedDemand demand) => $"{Need(game, demand.Need)}  {demand.Units}";
 
@@ -142,10 +140,10 @@ namespace ResortEmpire.Game
         // OUR-37: the Wave Needs Panel.
         public const string NeedsPanelHint = "Tap a need to move a Worker.";
 
-        public static string WaveTitle(WaveSimulation wave) => wave.IsVip ? VipVisitTitle : $"WAVE {wave.WaveNumber}";
+        public static string WaveTitle(WaveSimulation wave) => $"WAVE {wave.WaveNumber}";
 
         public static string WaveGuests(WaveSimulation wave) =>
-            wave.IsVip ? $"{wave.GuestCount} VIP guests in this visit" : $"{wave.GuestCount} guests in this wave";
+            wave.HasVips ? $"{wave.GuestCount} guests + {wave.VipGuestCount} VIPs in this wave" : $"{wave.GuestCount} guests in this wave";
 
         public static string WaveArrivals(WaveSimulation wave) =>
             wave.ArrivalsClosed ? "All guests arrived" : "Guests arriving...";
@@ -243,8 +241,6 @@ namespace ResortEmpire.Game
 
         public static string WaveCompleteTitle(int waveNumber) => $"WAVE {waveNumber} COMPLETE";
 
-        public static string WaveCompleteTitle(WaveResult result) => result.IsVip ? VipVisitCompleteTitle : WaveCompleteTitle(result.WaveNumber);
-
         /// <summary>Everyone is always served (WR4), so both numbers are the wave's guests.</summary>
         public static string GuestsServed(WaveResult result) => $"{result.Guests}/{result.Guests}";
 
@@ -304,26 +300,27 @@ namespace ResortEmpire.Game
         public static string SpeedUpRunning(double secondsLeft) =>
             $"FASTER {Math.Max(1, (int)Math.Ceiling(secondsLeft - 1e-6))} s";
 
-        // VIP guests (OUR-8): the offer before a wave, the VIP visit (a bonus wave) and its result.
-        public const string VipOfferTitle = "A VIP group wants to visit!";
+        // VIP guests (OUR-8): the offer before a wave, the VIPs arriving in it and their own result on Wave Complete.
         public const string VipAcceptLabel = "ACCEPT";
         public const string VipDeclineLabel = "DECLINE";
-        public const string VipNoPenalty = "A bonus visit: your waves stay the same. Declining has no penalty.";
-        public const string VipVisitTitle = "VIP VISIT";
-        public const string VipVisitCompleteTitle = "VIP VISIT COMPLETE";
+        public const string VipNoPenalty = "They come on top of the wave's guests. Declining has no penalty.";
         public const string VipArrivingTitle = "VIP guests arriving!";
         public const string VipArrivingDetail = "They are picky - serve them fast!";
+        public const string VipLabel = "VIP guests";
 
-        /// <summary>"4 VIP guests, each wants Rooms, Drinks & Food" for the visit's needs on the island.</summary>
-        public static string VipOfferNeeds(ResortGame game, WaveForecast visit)
+        /// <summary>"A VIP group wants to join wave 2!"</summary>
+        public static string VipOfferTitle(ResortGame game) => $"A VIP group wants to join wave {game.CompletedWaves + 1}!";
+
+        /// <summary>"4 VIP guests, each wants Rooms, Drinks & Food" for the next wave's needs on the island.</summary>
+        public static string VipOfferNeeds(ResortGame game) =>
+            $"{game.VipGroupSize} VIP guests, each wants {JoinNeeds(game, game.GetVipNeeds())}";
+
+        /// <summary>"4 stars  +200  +5 Energy", "Perfect  +400  +8 Energy" for the VIP row on Wave Complete.</summary>
+        public static string VipOutcome(VipResult vip)
         {
-            var needs = new List<NeedId>();
-            foreach (NeedDemand demand in visit.Demand)
-            {
-                if (demand.Units > 0) needs.Add(demand.Need);
-            }
-
-            return $"{visit.Guests} VIP guests, each wants {JoinNeeds(game, needs)}";
+            string rating = vip.Rating == WaveRating.Perfect ? "Perfect" : (int)vip.Rating == 1 ? "1 star" : $"{(int)vip.Rating} stars";
+            string energy = vip.EnergyGain > 0 ? $"  +{Energy(vip.EnergyGain)} {EnergyLabel}" : string.Empty;
+            return $"{rating}  +{ResortValue(vip.ResortValueGain)}{energy}";
         }
 
         /// <summary>"Very picky: happy only if served within 4 s"</summary>

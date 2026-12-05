@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ResortEmpire.Core;
 using ResortEmpire.Game;
 using TMPro;
@@ -47,6 +48,7 @@ namespace ResortEmpire.UI
         private readonly StatRow _statRow;
         private readonly StatRow _resortValueRow;
         private readonly StatRow _energyRow;
+        private readonly StatRow _vipRow;
         private readonly BreakdownLine _wentGreatLine;
         private readonly BreakdownLine _needsWorkerLine;
         private readonly BreakdownLine _needsCapacityLine;
@@ -80,6 +82,7 @@ namespace ResortEmpire.UI
             _statRow = new StatRow("StatRow", card.transform);
             _resortValueRow = new StatRow("ResortValueRow", card.transform);
             _energyRow = new StatRow("EnergyRow", card.transform);
+            _vipRow = new StatRow("VipRow", card.transform);
 
             _wentGreatLine = new BreakdownLine("WentGreatLine", card.transform, ResultIconArt.Check, GreyboxPalette.NeedGood);
             _needsWorkerLine = new BreakdownLine("NeedsWorkerLine", card.transform, ResultIconArt.Warning, GreyboxPalette.NeedInProgress);
@@ -104,6 +107,7 @@ namespace ResortEmpire.UI
         public Color GuestsServedColor => _statRow.ValueColor;
         public string ResortValueGainText => _resortValueRow.IsShown ? _resortValueRow.Value : string.Empty;
         public string EnergyGainText => _energyRow.IsShown ? _energyRow.Value : string.Empty;
+        public string VipText => _vipRow.IsShown ? _vipRow.Value : string.Empty;
         public string WentGreatText => _wentGreatLine.Text;
         public string NeedsWorkerText => _needsWorkerLine.Text;
         public string NeedsCapacityText => _needsCapacityLine.Text;
@@ -129,7 +133,7 @@ namespace ResortEmpire.UI
         /// </summary>
         private void ShowWaveComplete(ResortGame game, WaveResult result)
         {
-            _title.text = GameText.WaveCompleteTitle(result); // VIP VISIT COMPLETE after a VIP visit
+            _title.text = GameText.WaveCompleteTitle(result.WaveNumber);
             _continue.SetLabel(_owner.ContinueLabelOverride ?? GameText.ContinueLabel);
 
             // Perfect is a sixth tier above five stars: it shows all five plus the PERFECT! label.
@@ -140,12 +144,17 @@ namespace ResortEmpire.UI
             y = Place(_perfect, result.Rating == WaveRating.Perfect, y, PerfectHeight);
             y = Place(_message, false, y, MessageHeight);
             y = Place(_performance, true, y, HeadingHeight);
-            y = ShowRows(
-                y,
+            var rows = new List<(StatRow Row, string Label, string Value, Color ValueColor)>
+            {
                 (_statRow, GameText.GuestsServedLabel, GameText.GuestsServed(result), GreyboxPalette.NeedGood),
                 (_satisfactionRow, GameText.WaveSatisfactionLabel, GameText.WaveSatisfaction(result), GreyboxPalette.ForRating(result.Rating)),
                 (_resortValueRow, GameText.ResortValueLabel, GameText.ResortValueGain(result), UIFactory.Ink),
-                (_energyRow, GameText.EnergyLabel, GameText.EnergyGain(result), GreyboxPalette.Energy));
+                (_energyRow, GameText.EnergyLabel, GameText.EnergyGain(result), GreyboxPalette.Energy),
+            };
+
+            // VIP guests: the group's own rating and the extra Resort Value and Energy it paid.
+            if (result.Vip != null) rows.Add((_vipRow, GameText.VipLabel, GameText.VipOutcome(result.Vip), GreyboxPalette.ForRating(result.Vip.Rating)));
+            y = ShowRows(y, rows.ToArray());
 
             WaveBreakdown breakdown = result.Breakdown;
             y += 4f;
@@ -193,7 +202,7 @@ namespace ResortEmpire.UI
             }
 
             // Hide only the rows not listed: switching a shown row off and on every frame would rebuild the canvas.
-            foreach (StatRow row in new[] { _satisfactionRow, _statRow, _resortValueRow, _energyRow })
+            foreach (StatRow row in new[] { _satisfactionRow, _statRow, _resortValueRow, _energyRow, _vipRow })
             {
                 bool isListed = false;
                 foreach ((StatRow Row, string Label, string Value, Color ValueColor) shown in rows) isListed |= shown.Row == row;

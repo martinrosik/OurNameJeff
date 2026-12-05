@@ -55,7 +55,7 @@ namespace ResortEmpire.Core
         private int _lastVipOfferWave = -1;
 
         /// <summary>
-        /// VIP guests (OUR-15): a VIP group asks to visit before the next ordinary wave and the player hasn't answered yet
+        /// VIP guests (OUR-15): a VIP group asks to join the next wave and the player hasn't answered yet
         /// (AWAITING_WAVE only). The player accepts (<see cref="AcceptVip"/>) or declines (<see cref="DeclineVip"/>) with
         /// no penalty.
         /// </summary>
@@ -67,10 +67,10 @@ namespace ResortEmpire.Core
         /// </summary>
         public bool? VipAccepted { get; private set; }
 
-        /// <summary>VIP guests: the next Start plays the accepted VIP visit, before the ordinary wave.</summary>
-        public bool IsVipVisitNext => Phase == GamePhase.AwaitingWave && _vipOffered && VipAccepted == true;
+        /// <summary>VIP guests: the accepted VIP group comes with the next wave.</summary>
+        public bool HasVipsNextWave => Phase == GamePhase.AwaitingWave && _vipOffered && VipAccepted == true;
 
-        /// <summary>VIP guests: the group comes as a bonus wave before the next ordinary wave.</summary>
+        /// <summary>VIP guests: the group joins the next wave, on top of its ordinary guests.</summary>
         public bool AcceptVip()
         {
             if (!IsVipOffered) return false;
@@ -78,7 +78,7 @@ namespace ResortEmpire.Core
             return true;
         }
 
-        /// <summary>VIP guests: the group doesn't come; the ordinary wave is next. No penalty.</summary>
+        /// <summary>VIP guests: the group doesn't come; the wave plays with its ordinary guests only. No penalty.</summary>
         public bool DeclineVip()
         {
             if (!IsVipOffered) return false;
@@ -93,20 +93,24 @@ namespace ResortEmpire.Core
             VipAccepted = null;
         }
 
+        /// <summary>VIP guests (OUR-10): how many VIP guests a group has (<see cref="VipSettings.groupSize"/>).</summary>
+        public int VipGroupSize => Math.Max(1, Config.vip?.groupSize ?? 1);
+
         /// <summary>
-        /// VIP guests (OUR-10): the VIP visit before ordinary wave <see cref="CompletedWaves"/>: <see cref="VipSettings.groupSize"/>
-        /// guests, each wanting every need that has a building on the island.
+        /// VIP guests: what each VIP of the group wants: every need of the next wave (the needs with a building on the
+        /// island). Higher demands than an ordinary guest's, who wants about 2.
         /// </summary>
-        public WaveForecast GetVipForecast()
+        public IReadOnlyList<NeedId> GetVipNeeds()
         {
-            int size = Math.Max(1, Config.vip?.groupSize ?? 1);
-            var demand = new List<NeedDemand>();
-            foreach (NeedId need in Enum.GetValues(typeof(NeedId)))
+            var needs = new List<NeedId>();
+            WaveForecast next = HasNextWave ? GetForecast(CompletedWaves) : null;
+            if (next == null) return needs;
+            foreach (NeedDemand demand in next.Demand)
             {
-                if (Config.GetBuildingForNeed(need) != null) demand.Add(new NeedDemand(need, size));
+                if (demand.Units > 0) needs.Add(demand.Need);
             }
 
-            return new WaveForecast(CompletedWaves, size, demand, isVip: true);
+            return needs;
         }
 
         /// <summary>
@@ -307,9 +311,7 @@ namespace ResortEmpire.Core
         }
 
         /// <summary>OUR-33: "Next wave: Rooms 8 · Drinks 8 · Food 6" before Start Wave. Null after the last wave.</summary>
-        /// <remarks>VIP guests: an accepted VIP visit is next, so it shows that instead.</remarks>
-        public WaveForecast GetNextWaveForecast() =>
-            !HasNextWave ? null : IsVipVisitNext ? GetVipForecast() : GetForecast(CompletedWaves);
+        public WaveForecast GetNextWaveForecast() => HasNextWave ? GetForecast(CompletedWaves) : null;
 
         /// <summary>Demand for a wave, limited to needs that have a building on the island.</summary>
         /// <remarks>Always bigger than the wave before it (<see cref="WaveProgression"/>).</remarks>
@@ -358,21 +360,23 @@ namespace ResortEmpire.Core
                 return false;
             }
 
-            // VIP guests: an accepted VIP visit plays first, as a bonus wave of its own (no Sudden rush in it). The ordinary
-            // wave stays next and unchanged.
-            bool vipVisit = IsVipVisitNext;
+            // VIP guests: an accepted group joins this wave, on top of its ordinary guests (whose demand stays the same).
+            int vipGroup = HasVipsNextWave ? VipGroupSize : 0;
             _vipOffered = false;
             VipAccepted = null;
 
             WaveTime = 0;
             CurrentWave = new WaveSimulation(
-                vipVisit ? GetVipForecast() : GetForecast(CompletedWaves),
-                vipVisit ? Config.vip.waveTimer : Config.wave.waveTimer,
+                GetForecast(CompletedWaves),
+                Config.wave.waveTimer,
                 need => Config.GetBuildingForNeed(need) is BuildingDefinition b ? GetBuilding(b.building).Seats : 0,
                 GetServiceSpeed,
                 Config.wave,
-                !vipVisit && HasSuddenRush(CompletedWaves) ? (Func<NeedId?>)PickRushNeed : null,
-                need => Config.GetBuildingForNeed(need)?.building ?? default);
+                HasSuddenRush(CompletedWaves) ? (Func<NeedId?>)PickRushNeed : null,
+                need => Config.GetBuildingForNeed(need)?.building ?? default,
+                vipGroup,
+                Config.vip?.arrivalTime ?? 0,
+                Config.vip?.arrivalSpread ?? 0);
             CurrentWave.StateChanged += (need, from, to) => NeedStateChanged?.Invoke(need, from, to);
             CurrentWave.SuddenRushStarted += rush => SuddenRushStarted?.Invoke(rush);
             CurrentWave.SpeedUpEnded += need =>
@@ -425,19 +429,30 @@ namespace ResortEmpire.Core
             if (CurrentWave.IsFinished)
             {
                 // Wave evaluation: Wave Satisfaction is computed only now, from every unit's wait (Build doc §4.4).
-                // VIP guests: a VIP visit is judged with the VIPs' shorter patience and pays the higher VIP reward.
-                bool vip = CurrentWave.IsVip;
-                SatisfactionSettings judge = GetSatisfactionSettings(CurrentWave);
-                double satisfaction = WaveSatisfaction.Calculate(CurrentWave, judge);
-                WaveRating rating = WaveSatisfaction.GetRating(satisfaction, judge);
-                int gain = vip ? Config.vip.GetGain(rating) : Config.resortValue?.GetGain(rating) ?? 0;
+                // VIP guests: their visits are judged with the VIPs' shorter patience, in Wave Satisfaction too. The group
+                // also gets its own rating, which pays the VIP reward on top of the wave's.
+                SatisfactionSettings vipPatience = GetVipPatience();
+                double satisfaction = WaveSatisfaction.Calculate(CurrentWave, Config.satisfaction, vipPatience);
+                WaveRating rating = WaveSatisfaction.GetRating(satisfaction, Config.satisfaction);
+                int gain = Config.resortValue?.GetGain(rating) ?? 0;
 
-                // Energy: earned by finishing the wave (or serving the VIPs), by its rating. Never regenerated over time.
-                int energyGain = vip ? Config.vip.GetEnergyGain(rating) : Config.energy?.GetGain(rating) ?? 0;
+                // Energy: earned by finishing the wave, by its rating. Never regenerated over time.
+                int energyGain = Config.energy?.GetGain(rating) ?? 0;
+
+                VipResult vip = null;
+                double? vipSatisfaction = WaveSatisfaction.CalculateVip(CurrentWave, vipPatience);
+                if (vipSatisfaction.HasValue)
+                {
+                    WaveRating vipRating = WaveSatisfaction.GetRating(vipSatisfaction.Value, Config.satisfaction);
+                    vip = new VipResult(
+                        CurrentWave.VipGuestCount, vipSatisfaction.Value, vipRating,
+                        Config.vip.GetGain(vipRating), Config.vip.GetEnergyGain(vipRating));
+                }
+
                 LastWaveResult = new WaveResult(
                     CurrentWave.WaveIndex, CurrentWave.GuestCount, CurrentWave.TotalServed, CurrentWave.TotalUnits, WaveTime,
                     satisfaction, rating, gain,
-                    WaveBreakdown.Create(CurrentWave, WaveTime, judge, Config.breakdown), vip, energyGain);
+                    WaveBreakdown.Create(CurrentWave, WaveTime, Config.satisfaction, Config.breakdown), vip, energyGain);
                 SetPhase(GamePhase.WaveResolving);
             }
         }
@@ -450,14 +465,13 @@ namespace ResortEmpire.Core
         {
             if (Phase != GamePhase.WaveResolving) return false;
 
-            // VIP guests: a VIP visit is a bonus, not one of the ordinary waves.
-            if (LastWaveResult == null || !LastWaveResult.IsVip) CompletedWaves++;
+            CompletedWaves++;
 
-            // Resort Value grows with the rating; a weak wave adds 0, never less (it only ever grows).
-            ResortValue += LastWaveResult?.ResortValueGain ?? 0;
+            // Resort Value grows with the rating; a weak wave adds 0, never less (it only ever grows). VIPs add theirs on top.
+            ResortValue += LastWaveResult?.TotalResortValueGain ?? 0;
 
-            // Energy: paid with the wave's result. No cap in the prototype (Build doc §4.6).
-            Energy += LastWaveResult?.EnergyGain ?? 0;
+            // Energy: paid with the wave's result, plus the VIPs'. No cap in the prototype (Build doc §4.6).
+            Energy += LastWaveResult?.TotalEnergyGain ?? 0;
 
             SetPhase(GamePhase.WaveComplete);
             WaveCompleted?.Invoke(LastWaveResult);
@@ -472,8 +486,7 @@ namespace ResortEmpire.Core
         {
             if (Phase != GamePhase.WaveComplete) return false;
 
-            // VIP guests: after a VIP visit the ordinary wave it came before is next, without a new offer.
-            if (LastWaveResult == null || !LastWaveResult.IsVip) OfferVipForNextWave();
+            OfferVipForNextWave();
             SetPhase(GamePhase.AwaitingWave);
             return true;
         }
@@ -514,14 +527,14 @@ namespace ResortEmpire.Core
         }
 
         /// <summary>
-        /// VIP guests: the satisfaction rules a wave is judged by: the VIPs' shorter patience for a VIP visit, the normal
-        /// ones otherwise. The mood bubbles and the live bar use the same.
+        /// VIP guests: the satisfaction rules a VIP's visit is judged by: the ordinary ones with the VIPs' shorter patience.
+        /// The mood bubbles and the live bar use the same.
         /// </summary>
-        public SatisfactionSettings GetSatisfactionSettings(WaveSimulation wave) =>
-            wave != null && wave.IsVip && Config.vip != null ? Config.vip.GetPatience(Config.satisfaction) : Config.satisfaction;
+        public SatisfactionSettings GetVipPatience() =>
+            Config.vip != null ? Config.vip.GetPatience(Config.satisfaction) : Config.satisfaction;
 
         /// <summary>
-        /// VIP guests: whether a VIP group asks to visit before ordinary wave <paramref name="waveIndex"/> (the player still
+        /// VIP guests: whether a VIP group asks to join wave <paramref name="waveIndex"/> (the player still
         /// decides). Always before <see cref="VipSettings.firstWave"/>; never earlier. Only now and then after it: at least
         /// <see cref="VipSettings.wavesBetween"/> waves without an offer since the last one, then by <see cref="VipSettings.chance"/>.
         /// </summary>

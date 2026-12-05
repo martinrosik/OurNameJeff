@@ -144,20 +144,21 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
-        public void ServingAVipVisitAddsTheVipEnergy()
+        public void ServingAVipGroupAddsTheVipEnergy()
         {
             _config.vip.enabled = true;
-            _config.vip.firstWave = 1; // the VIP group asks before wave 1
+            _config.vip.firstWave = 1; // the VIP group asks to join wave 1
             ResortGame game = NewGame();
 
             Assert.IsTrue(game.AcceptVip());
             Assert.IsTrue(game.StartWave());
             WaveResult result = FinishWave(game);
 
-            Assert.IsTrue(result.IsVip);
-            Assert.AreEqual(_config.vip.GetEnergyGain(result.Rating), result.EnergyGain, "A VIP visit pays the VIP table, not the wave table.");
+            Assert.IsNotNull(result.Vip);
+            Assert.AreEqual(Energy.GetGain(result.Rating), result.EnergyGain, "The wave pays the wave table.");
+            Assert.AreEqual(_config.vip.GetEnergyGain(result.Vip.Rating), result.Vip.EnergyGain, "The VIPs pay the VIP table on top.");
             Assert.IsTrue(game.FinishResolving());
-            Assert.AreEqual(result.EnergyGain, game.Energy);
+            Assert.AreEqual(result.EnergyGain + result.Vip.EnergyGain, game.Energy);
         }
 
         [Test]

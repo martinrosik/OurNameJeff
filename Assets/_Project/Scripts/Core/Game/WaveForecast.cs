@@ -8,9 +8,8 @@ namespace ResortEmpire.Core
     /// </summary>
     public sealed class WaveForecast
     {
-        public WaveForecast(int waveIndex, int guests, IReadOnlyList<NeedDemand> demand, bool isVip = false)
+        public WaveForecast(int waveIndex, int guests, IReadOnlyList<NeedDemand> demand)
         {
-            IsVip = isVip;
             WaveIndex = waveIndex;
             Guests = guests;
             Demand = demand;
@@ -20,12 +19,6 @@ namespace ResortEmpire.Core
         public int WaveNumber => WaveIndex + 1;
         public int Guests { get; }
         public IReadOnlyList<NeedDemand> Demand { get; }
-
-        /// <summary>
-        /// VIP guests: a VIP visit, the bonus wave between two ordinary waves (<see cref="VipSettings"/>).
-        /// <see cref="WaveIndex"/> is then the ordinary wave that follows it.
-        /// </summary>
-        public bool IsVip { get; }
 
         public int GetDemand(NeedId need)
         {

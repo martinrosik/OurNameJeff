@@ -90,8 +90,9 @@ namespace ResortEmpire.Game
         private readonly Stack<SpriteRenderer> _bubblePool = new Stack<SpriteRenderer>();
         private readonly List<Sparkle> _sparkles = new List<Sparkle>();
         private readonly Stack<SpriteRenderer> _sparklePool = new Stack<SpriteRenderer>();
-        private readonly List<(NeedId Need, double DelaySeconds)> _shownDelays = new List<(NeedId Need, double DelaySeconds)>();
+        private readonly List<(NeedId Need, double DelaySeconds, bool Vip)> _shownDelays = new List<(NeedId Need, double DelaySeconds, bool Vip)>();
         private SatisfactionSettings _satisfaction;
+        private SatisfactionSettings _vipPatience;
         private readonly Dictionary<NeedId, Building> _buildings = new Dictionary<NeedId, Building>();
         private readonly System.Random _random = new System.Random(34);
         private WaveSimulation _wave;
@@ -187,7 +188,7 @@ namespace ResortEmpire.Game
         {
             satisfaction = 0;
             if (_shownDelays.Count == 0 || _satisfaction == null) return false;
-            satisfaction = WaveSatisfaction.Calculate(_shownDelays, _satisfaction);
+            satisfaction = WaveSatisfaction.Calculate(_shownDelays, _satisfaction, _vipPatience);
             return true;
         }
 
@@ -206,8 +207,8 @@ namespace ResortEmpire.Game
         /// <summary>Sends out guests whose first unit the Core has released. Called by <see cref="IslandView"/>.</summary>
         public void Refresh(ResortGame game, IslandView island)
         {
-            // VIP guests: a VIP visit is judged with the VIPs' shorter patience (bubbles and live bar alike).
-            _satisfaction = game.GetSatisfactionSettings(game.CurrentWave);
+            _satisfaction = game.Config.satisfaction;
+            _vipPatience = game.GetVipPatience(); // VIP guests: judged with their shorter patience (bubbles and live bar alike)
 
             if (game.CurrentWave != _wave)
             {
@@ -373,8 +374,9 @@ namespace ResortEmpire.Game
             if (!_wave.TryGetDelay(visit.Need, visit.Unit, out double delay)) return;
 
             HideBubble(walker);
-            walker.Mood = WaveSatisfaction.GetGuestMood(delay, _satisfaction);
-            _shownDelays.Add((visit.Need, delay));
+            bool vip = walker.Guest.IsVip;
+            walker.Mood = WaveSatisfaction.GetGuestMood(delay, vip && _vipPatience != null ? _vipPatience : _satisfaction);
+            _shownDelays.Add((visit.Need, delay, vip));
             LatestFeedback = new GuestFeedback(visit.Need, walker.Mood, _shownDelays.Count);
             walker.Bubble = TakeBubble();
             walker.Bubble.sprite = MoodBubbleArt.Get(walker.Mood);
