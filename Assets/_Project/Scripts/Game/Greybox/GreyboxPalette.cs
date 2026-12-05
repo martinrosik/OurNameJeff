@@ -16,6 +16,9 @@ namespace ResortEmpire.Game
         public static readonly Color Warning = new Color(0.90f, 0.25f, 0.22f);
         public static readonly Color Premium = new Color(1f, 0.90f, 0.62f);
 
+        // Energy: the top-bar count, Speed Up on an overloaded building and the Energy a wave added (no doc colour yet).
+        public static readonly Color Energy = new Color(0.16f, 0.52f, 0.95f);
+
         // Wave evaluation: earned and not-yet-earned rating stars on Wave Complete, plus the earned stars' outline.
         public static readonly Color StarEarned = new Color(1f, 0.78f, 0.16f);
         public static readonly Color StarEarnedOutline = new Color(0.86f, 0.52f, 0.06f);

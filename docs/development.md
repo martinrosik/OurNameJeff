@@ -30,6 +30,15 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
 - **Guest mood bubbles**: a guest walking out of a building shows a smile, flat face or frown for 2 s, from its delay
   there: the wait for a seat plus slow service without a Worker (`WaveSatisfaction.GetGuestMood`, sprites drawn at
   runtime by `MoodBubbleArt`). Never a number (approved by the designer, design-conflicts rows 12 and 13)
+- **Energy**: earned after every wave by its rating (Build doc drop [0, 1, 2, 3, 5], Perfect like 5★) and after a VIP
+  visit (a bigger table), shown in the top bar left of Resort Value. No cap, no regeneration over time. **SPEED UP**
+  shows over a building whose queue is over the bottleneck threshold while the player has the Energy (3): its service
+  time halves for 15 s of wave time, also for guests already seated, then it shows nothing more over that building
+  until the next wave. The Sudden rush card also offers **Use 3 Energy** (Build doc §4.6, the third choice): the same
+  one Speed Up of the rush building, right when the rush starts. Without enough Energy there is no button (a boost,
+  never a gate). Numbers in `EnergySettings` (config `energy`) and `VipSettings.energyGainPerRating`; UI in
+  `SpeedUpView` and `SuddenRushPromptView`. `EnergyTests` checks HR2: an active player without Energy reaches 5★ in
+  every wave once the buildings are upgraded, and in waves 1–5 at level 1.
 - **Settings**: a gear in the top-right corner with Sound ON/OFF and PLAY TUTORIAL AGAIN (see [Greybox](#greybox))
 
 **When working on a ticket, read its guide in [tasks/](tasks/README.md) first.** It holds the Build-doc rules,

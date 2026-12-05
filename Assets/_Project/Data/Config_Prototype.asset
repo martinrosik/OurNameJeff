@@ -43,6 +43,12 @@ MonoBehaviour:
   resortValue:
     startingValue: 0
     gainPerRating: 0000000000000000320000006400000096000000c8000000i
+  energy:
+    startingEnergy: 0
+    gainPerRating: 000000000100000002000000030000000500000005000000i
+    speedUpCost: 3
+    speedUpReduction: 0.5
+    speedUpDuration: 15
   breakdown:
     wentGreatSatisfaction: 80
     noWorkerShare: 0.5
@@ -56,6 +62,7 @@ MonoBehaviour:
     patienceGrace: 4
     patienceFloorAfter: 15
     resortValueGainPerRating: 000000000000000064000000c80000002c01000090010000i
+    energyGainPerRating: 000000000200000003000000050000000700000008000000i
   needs:
   - need: 0
     displayName: Rooms

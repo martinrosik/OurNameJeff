@@ -1183,6 +1183,25 @@ namespace ResortEmpire.Tests
         }
 
         [UnityTest]
+        public IEnumerator SuddenRush_OnceAWorkerCameThePromptDoesNotComeBackThisWave()
+        {
+            yield return StartWaveWithSuddenRush();
+            SuddenRushPromptView prompt = _ui.SuddenRush;
+            Assert.IsTrue(prompt.IsVisible);
+
+            Assert.AreEqual(WorkerMoveResult.Moved, Game.MoveWorker(BuildingId.Reception, BuildingId.Restaurant));
+            yield return null;
+            Assert.IsFalse(prompt.IsVisible, "Handled: a Worker is there.");
+
+            // The player leaves the Restaurant empty again later in the wave.
+            Game.Tick(5);
+            Assert.AreEqual(WorkerMoveResult.Moved, Game.MoveWorker(BuildingId.Restaurant, BuildingId.Reception));
+            yield return null;
+            Assert.IsFalse(Game.GetBuilding(BuildingId.Restaurant).HasWorker);
+            Assert.IsFalse(prompt.IsVisible, "One rush, one challenge: the card doesn't show a second time in this wave.");
+        }
+
+        [UnityTest]
         public IEnumerator SuddenRush_IgnoreClosesThePromptAndTheGuestsStillCome()
         {
             yield return StartWaveWithSuddenRush();

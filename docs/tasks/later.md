@@ -17,12 +17,11 @@ so whoever picks them up starts from the right numbers. All numbers are TUNING a
 
 - Coins = units served × `coins_per_unit` 16 × multiplier (1★ 0.4 · 2★ 0.6 · 3★ 0.8 · 4★ 1.0 · 5★ 1.2 · Perfect 1.3).
   Paid on "Claim Rewards".
-- Energy is an **optional boost, never a gate** (HR1/HR2):
-  - **Speed Up** costs ⚡3 and halves a building's service time for 15 s, once per building per wave
-  - earned by rating drop [0, 1, 2, 3, 5] and from a voluntary rewarded video
-  - no regeneration over time
+- Energy is **built** (top bar, Speed Up over an overloaded building, drop by rating, VIP drop; see
+  docs/development.md). Still missing: earning Energy from a voluntary rewarded video, and offering it when the player
+  has too little for Speed Up (the button simply doesn't show today).
 - Resort Value only ever grows (status/prestige). Its amounts aren't defined in the doc yet.
-- They go in the top bar of S1 (room is left on the right).
+- Coins go in the top bar of S1, left of Energy.
 
 ## Sudden rush (Build doc §4.6)
 

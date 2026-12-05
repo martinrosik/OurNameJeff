@@ -19,6 +19,9 @@ namespace ResortEmpire.Core
         [Tooltip("Resort Value: the status number that grows after each wave by its rating and never drops (GDD §7.6).")]
         public ResortValueSettings resortValue = new ResortValueSettings();
 
+        [Tooltip("Energy: earned from finished waves, spent on Speed Up at an overloaded building. An optional boost, never a gate (GDD §7.5, Build doc §4.6).")]
+        public EnergySettings energy = new EnergySettings();
+
         [Tooltip("Wave Complete breakdown: which needs went great and what the others need (UI doc S4, AC6).")]
         public WaveBreakdownSettings breakdown = new WaveBreakdownSettings();
 

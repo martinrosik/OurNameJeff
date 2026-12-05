@@ -14,7 +14,7 @@ namespace ResortEmpire.UI
     /// Rewards and "What went well" join the card in a later sprint.
     /// Wave evaluation: the card shows the rating as five stars in an arc (plus PERFECT! for a Perfect wave), then
     /// the Wave Satisfaction % and Guests served, one row each. Resort Value: a last row says what the wave added ("+100",
-    /// "+0" after a weak wave).
+    /// "+0" after a weak wave). Energy: the row under it says how much Energy the wave earned ("+3").
     /// Wave evaluation details: under the stars a PERFORMANCE part with colored Guests served and Wave Satisfaction, then
     /// icon lines "What went well / Needs improvement" from <see cref="WaveBreakdown"/>, only the ones that apply.
     /// </summary>
@@ -46,6 +46,7 @@ namespace ResortEmpire.UI
         private readonly StatRow _satisfactionRow;
         private readonly StatRow _statRow;
         private readonly StatRow _resortValueRow;
+        private readonly StatRow _energyRow;
         private readonly BreakdownLine _wentGreatLine;
         private readonly BreakdownLine _needsWorkerLine;
         private readonly BreakdownLine _needsCapacityLine;
@@ -78,6 +79,7 @@ namespace ResortEmpire.UI
             _satisfactionRow = new StatRow("SatisfactionRow", card.transform);
             _statRow = new StatRow("StatRow", card.transform);
             _resortValueRow = new StatRow("ResortValueRow", card.transform);
+            _energyRow = new StatRow("EnergyRow", card.transform);
 
             _wentGreatLine = new BreakdownLine("WentGreatLine", card.transform, ResultIconArt.Check, GreyboxPalette.NeedGood);
             _needsWorkerLine = new BreakdownLine("NeedsWorkerLine", card.transform, ResultIconArt.Warning, GreyboxPalette.NeedInProgress);
@@ -101,6 +103,7 @@ namespace ResortEmpire.UI
         public Color SatisfactionColor => _satisfactionRow.ValueColor;
         public Color GuestsServedColor => _statRow.ValueColor;
         public string ResortValueGainText => _resortValueRow.IsShown ? _resortValueRow.Value : string.Empty;
+        public string EnergyGainText => _energyRow.IsShown ? _energyRow.Value : string.Empty;
         public string WentGreatText => _wentGreatLine.Text;
         public string NeedsWorkerText => _needsWorkerLine.Text;
         public string NeedsCapacityText => _needsCapacityLine.Text;
@@ -141,7 +144,8 @@ namespace ResortEmpire.UI
                 y,
                 (_statRow, GameText.GuestsServedLabel, GameText.GuestsServed(result), GreyboxPalette.NeedGood),
                 (_satisfactionRow, GameText.WaveSatisfactionLabel, GameText.WaveSatisfaction(result), GreyboxPalette.ForRating(result.Rating)),
-                (_resortValueRow, GameText.ResortValueLabel, GameText.ResortValueGain(result), UIFactory.Ink));
+                (_resortValueRow, GameText.ResortValueLabel, GameText.ResortValueGain(result), UIFactory.Ink),
+                (_energyRow, GameText.EnergyLabel, GameText.EnergyGain(result), GreyboxPalette.Energy));
 
             WaveBreakdown breakdown = result.Breakdown;
             y += 4f;
@@ -189,7 +193,7 @@ namespace ResortEmpire.UI
             }
 
             // Hide only the rows not listed: switching a shown row off and on every frame would rebuild the canvas.
-            foreach (StatRow row in new[] { _satisfactionRow, _statRow, _resortValueRow })
+            foreach (StatRow row in new[] { _satisfactionRow, _statRow, _resortValueRow, _energyRow })
             {
                 bool isListed = false;
                 foreach ((StatRow Row, string Label, string Value, Color ValueColor) shown in rows) isListed |= shown.Row == row;

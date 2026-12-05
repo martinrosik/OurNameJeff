@@ -14,8 +14,8 @@ namespace ResortEmpire.UI
     /// <item><b>OUR-33</b>: the next-wave forecast on the side panel before the wave, with which buildings have a Worker;</item>
     /// <item><b>OUR-27</b>: Welcome Guests starts the wave manually.</item>
     /// </list>
-    /// The settings gear takes the top bar's right corner (<see cref="SettingsView"/>). Resort Value sits left of it;
-    /// the currencies (Coins, Energy) join the top bar in a later sprint, left of Resort Value.
+    /// The settings gear takes the top bar's right corner (<see cref="SettingsView"/>). Resort Value sits left of it,
+    /// Energy left of Resort Value; Coins join the top bar in a later sprint, left of Energy.
     /// </summary>
     internal sealed class HudView
     {
@@ -31,6 +31,14 @@ namespace ResortEmpire.UI
         // takes the gear's corner in the Tutorial scene.
         private const float ResortValueBesideGear = -40f;
         private const float ResortValueBesideSkip = -120f;
+        private const float ResortValuePillWidth = 190f;
+        private const float EnergyPillWidth = 110f;
+        private const float PillGap = 6f;
+        private readonly TextMeshProUGUI _energy;
+        private readonly RectTransform _energyPill;
+
+        /// <summary>Right edge of the Energy pill: just left of the Resort Value pill.</summary>
+        private static float EnergyX(float resortValueX) => resortValueX - ResortValuePillWidth - PillGap;
         private readonly GameObject _forecastPanel;
         private readonly TextMeshProUGUI _title;
         private readonly TextMeshProUGUI _subtitle;
@@ -61,11 +69,20 @@ namespace ResortEmpire.UI
             // Resort Value: right of the top bar, left of the settings gear. More currencies join to its left later.
             Image valuePill = UIFactory.Panel("ResortValue", topBar, UIFactory.Paper);
             _resortValuePill = valuePill.rectTransform;
-            _resortValuePill.At(new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(ResortValueBesideGear, 0f), new Vector2(190f, 28f));
+            _resortValuePill.At(new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(ResortValueBesideGear, 0f), new Vector2(ResortValuePillWidth, 28f));
             TextMeshProUGUI valueLabel = UIFactory.Text("Label", valuePill.transform, GameText.ResortValueLabel, 11, UIFactory.Ink.WithAlpha(0.75f), TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
             valueLabel.rectTransform.Fill(10, 70, 0, 0);
             _resortValue = UIFactory.Text("Value", valuePill.transform, string.Empty, 14, GreyboxPalette.Primary, TextAlignmentOptions.MidlineRight, FontStyles.Bold);
             _resortValue.rectTransform.Fill(90, 10, 0, 0);
+
+            // Energy: left of Resort Value. Earned from finished waves, spent on Speed Up at an overloaded building.
+            Image energyPill = UIFactory.Panel("Energy", topBar, UIFactory.Paper);
+            _energyPill = energyPill.rectTransform;
+            _energyPill.At(new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(EnergyX(ResortValueBesideGear), 0f), new Vector2(EnergyPillWidth, 28f));
+            TextMeshProUGUI energyLabel = UIFactory.Text("Label", energyPill.transform, GameText.EnergyLabel, 11, UIFactory.Ink.WithAlpha(0.75f), TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+            energyLabel.rectTransform.Fill(10, 50, 0, 0);
+            _energy = UIFactory.Text("Value", energyPill.transform, string.Empty, 14, GreyboxPalette.Energy, TextAlignmentOptions.MidlineRight, FontStyles.Bold);
+            _energy.rectTransform.Fill(60, 10, 0, 0);
 
             Image panel = UIFactory.SidePanel("ForecastPanel", sideArea);
             _forecastPanel = panel.gameObject;
@@ -105,6 +122,8 @@ namespace ResortEmpire.UI
         public string StatusText => _status.text;
         public string ResortValueText => _resortValue.text;
         public RectTransform ResortValuePill => _resortValuePill;
+        public string EnergyText => _energy.text;
+        public RectTransform EnergyPill => _energyPill;
 
         public int VisibleForecastRows
         {
@@ -130,6 +149,11 @@ namespace ResortEmpire.UI
             if (_resortValue.text != resortValue) _resortValue.text = resortValue;
             float valueX = _owner.SettingsAvailable ? ResortValueBesideGear : ResortValueBesideSkip;
             if (!Mathf.Approximately(_resortValuePill.anchoredPosition.x, valueX)) _resortValuePill.anchoredPosition = new Vector2(valueX, 0f);
+
+            string energy = GameText.Energy(game.Energy);
+            if (_energy.text != energy) _energy.text = energy;
+            float energyX = EnergyX(valueX);
+            if (!Mathf.Approximately(_energyPill.anchoredPosition.x, energyX)) _energyPill.anchoredPosition = new Vector2(energyX, 0f);
 
             bool awaiting = game.Phase == GamePhase.AwaitingWave;
             _forecastPanel.SetActive(awaiting);

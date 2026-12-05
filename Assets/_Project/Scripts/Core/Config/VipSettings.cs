@@ -40,6 +40,9 @@ namespace ResortEmpire.Core
         [Tooltip("Resort Value a VIP visit adds by its rating: 1, 2, 3, 4, 5 stars and Perfect. 0 or more, never negative. Higher than an ordinary wave's gainPerRating.")]
         public int[] resortValueGainPerRating = { 0, 0, 100, 200, 300, 400 };
 
+        [Tooltip("Energy a VIP visit adds by its rating: 1, 2, 3, 4, 5 stars and Perfect (GDD §7.5: Energy comes from finished waves and VIPs). 0 or more. Higher than an ordinary wave's (EnergySettings.gainPerRating). Placeholder numbers, TUNING.")]
+        public int[] energyGainPerRating = { 0, 2, 3, 5, 7, 8 };
+
         /// <summary>
         /// The satisfaction rules a VIP visit is judged by: <paramref name="basis"/> with the VIP's shorter patience.
         /// Floors and rating thresholds stay the same.
@@ -54,6 +57,9 @@ namespace ResortEmpire.Core
                 ratingThresholds = basis.ratingThresholds,
                 oceanViewSatisfactionWeight = basis.oceanViewSatisfactionWeight,
             };
+
+        /// <summary>Energy a VIP visit with <paramref name="rating"/> adds. Never negative.</summary>
+        public int GetEnergyGain(WaveRating rating) => EnergySettings.GetFromTable(energyGainPerRating, rating);
 
         /// <summary>Resort Value a VIP visit with <paramref name="rating"/> adds. Never negative.</summary>
         public int GetGain(WaveRating rating)

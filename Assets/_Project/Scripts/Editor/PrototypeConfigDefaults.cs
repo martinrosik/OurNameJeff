@@ -56,6 +56,18 @@ namespace ResortEmpire.Editor
                 gainPerRating = new[] { 0, 0, 50, 100, 150, 200 },
             };
 
+            // Energy: an optional boost, never a gate (GDD §7.5, Build doc §4.6). Drop by rating [0, 1, 2, 3, 5] (Perfect
+            // pays like 5 stars), Speed Up ⚡3 halves the service time for 15 s, once per building per wave. No cap, no
+            // regeneration. Starting Energy isn't in the Build doc: 0.
+            config.energy = new EnergySettings
+            {
+                startingEnergy = 0,
+                gainPerRating = new[] { 0, 1, 2, 3, 5, 5 },
+                speedUpCost = 3,
+                speedUpReduction = 0.5f,
+                speedUpDuration = 15f,
+            };
+
             // VIP guests: now and then a VIP group asks to visit between two waves, as a bonus wave. Higher demands (every
             // need on the island), stricter rating, higher reward. Not in the Build doc numbers yet: placeholders, TUNING.
             config.vip = new VipSettings
@@ -69,6 +81,7 @@ namespace ResortEmpire.Editor
                 patienceGrace = 4f,
                 patienceFloorAfter = 15f,
                 resortValueGainPerRating = new[] { 0, 0, 100, 200, 300, 400 },
+                energyGainPerRating = new[] { 0, 2, 3, 5, 7, 8 }, // [MVP] Energy for serving VIPs, more than a wave
             };
 
             // Wave Complete breakdown (UI doc S4, AC6). Not in the Build doc: placeholders, TUNING.

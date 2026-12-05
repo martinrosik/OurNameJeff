@@ -44,6 +44,7 @@ namespace ResortEmpire.Core
             }
 
             ResortValue = Math.Max(0, config.resortValue?.startingValue ?? 0);
+            Energy = Math.Max(0, config.energy?.startingEnergy ?? 0);
             Phase = GamePhase.AwaitingWave;
             OfferVipForNextWave();
         }
@@ -113,6 +114,95 @@ namespace ResortEmpire.Core
         /// rating (<see cref="ResortValueSettings.gainPerRating"/>) and never drops or gets spent.
         /// </summary>
         public int ResortValue { get; private set; }
+
+        /// <summary>
+        /// Energy (GDD §7.5, Build doc §4.6): an optional boost, never a gate. Earned after each finished wave and VIP
+        /// visit by its rating, spent on <see cref="SpeedUp"/>. No cap in the prototype, no regeneration over time.
+        /// </summary>
+        public int Energy { get; private set; }
+
+        /// <summary>Energy: a Speed Up started on a building (Energy spent, the building serves faster).</summary>
+        public event Action<BuildingId> SpeedUpStarted;
+
+        /// <summary>Energy: a building's Speed Up ran out; it serves at its normal speed again.</summary>
+        public event Action<BuildingId> SpeedUpEnded;
+
+        /// <summary>
+        /// Energy: whether <see cref="SpeedUp"/> would work on <paramref name="building"/> right now: during the wave, on an
+        /// overloaded building (its queue is over the bottleneck threshold: BOTTLENECK, or RECOVERING while it still is),
+        /// that hasn't had its Speed Up in this wave, with enough Energy.
+        /// </summary>
+        public bool CanSpeedUp(BuildingId building) => CheckSpeedUp(building) == SpeedUpResult.Started;
+
+        /// <summary>
+        /// Energy Speed Up (Build doc §4.6, AC4c): spends <see cref="EnergySettings.speedUpCost"/> Energy, and the building
+        /// serves <see cref="EnergySettings.SpeedUpFactor"/> times faster for <see cref="EnergySettings.speedUpDuration"/>
+        /// seconds of wave time, also for the guests already seated. Once per building per wave. Seats never change (HR7).
+        /// Without Energy nothing happens and the building keeps serving (HR1).
+        /// </summary>
+        public SpeedUpResult SpeedUp(BuildingId building) => SpeedUp(building, requireOverload: true);
+
+        /// <summary>
+        /// Energy: whether the Sudden rush card's "Use Energy" choice would work right now. The rush building gets its
+        /// Speed Up before its queue is over the threshold: the rush is about to overload it. Otherwise as
+        /// <see cref="CanSpeedUp"/>.
+        /// </summary>
+        public bool CanSpeedUpSuddenRush =>
+            CurrentWave?.SuddenRush is SuddenRush rush && CheckSpeedUp(rush.Building, requireOverload: false) == SpeedUpResult.Started;
+
+        /// <summary>
+        /// Energy: the Sudden rush card's "Use Energy to serve faster" (Build doc §4.6) — the <see cref="SpeedUp"/> of the
+        /// building the rush hits, also while its queue is still short. The same one Speed Up per building per wave.
+        /// </summary>
+        public SpeedUpResult SpeedUpSuddenRush()
+        {
+            if (!(CurrentWave?.SuddenRush is SuddenRush rush)) return SpeedUpResult.NotAllowedNow;
+            return SpeedUp(rush.Building, requireOverload: false);
+        }
+
+        private SpeedUpResult SpeedUp(BuildingId building, bool requireOverload)
+        {
+            SpeedUpResult check = CheckSpeedUp(building, requireOverload);
+            if (check != SpeedUpResult.Started) return check;
+
+            EnergySettings energy = Config.energy;
+            if (!CurrentWave.StartSpeedUp(GetBuilding(building).Need, energy.SpeedUpFactor, energy.speedUpDuration))
+            {
+                return SpeedUpResult.AlreadyUsed;
+            }
+
+            Energy -= energy.speedUpCost;
+            SpeedUpStarted?.Invoke(building);
+            return SpeedUpResult.Started;
+        }
+
+        /// <summary>Energy Speed Up: one runs on this building right now.</summary>
+        public bool IsSpeedUpActive(BuildingId building)
+        {
+            BuildingRuntime runtime = GetBuilding(building);
+            return runtime != null && CurrentWave != null && Phase == GamePhase.WaveActive && CurrentWave.IsSpeedUpActive(runtime.Need);
+        }
+
+        /// <summary>Energy Speed Up: this building already had its one Speed Up in the current wave (running or over).</summary>
+        public bool HasUsedSpeedUp(BuildingId building)
+        {
+            BuildingRuntime runtime = GetBuilding(building);
+            return runtime != null && CurrentWave != null && CurrentWave.HasUsedSpeedUp(runtime.Need);
+        }
+
+        private SpeedUpResult CheckSpeedUp(BuildingId building, bool requireOverload = true)
+        {
+            if (Phase != GamePhase.WaveActive || CurrentWave == null || Config.energy == null) return SpeedUpResult.NotAllowedNow;
+
+            BuildingRuntime runtime = GetBuilding(building);
+            if (runtime == null || CurrentWave.GetTotal(runtime.Need) == 0) return SpeedUpResult.BuildingNotOnIsland;
+            if (CurrentWave.HasUsedSpeedUp(runtime.Need)) return SpeedUpResult.AlreadyUsed;
+
+            NeedState state = CurrentWave.GetState(runtime.Need);
+            if (requireOverload && state != NeedState.Bottleneck && state != NeedState.Recovering) return SpeedUpResult.NotOverloaded;
+
+            return Energy >= Config.energy.speedUpCost ? SpeedUpResult.Started : SpeedUpResult.NotEnoughEnergy;
+        }
 
         public GameConfig Config { get; }
         public GamePhase Phase { get; private set; }
@@ -186,11 +276,13 @@ namespace ResortEmpire.Core
         /// <summary>
         /// OUR-46 / OUR-47: seconds one seat of a building takes to serve one guest right now
         /// (serviceTime ÷ utilization: 12 s with a Worker, about 36 s without, with the prototype config).
+        /// Energy: a running Speed Up divides it by <see cref="EnergySettings.SpeedUpFactor"/> (6 s with a Worker).
         /// </summary>
         public double GetServiceSeconds(BuildingId building)
         {
             BuildingRuntime runtime = GetBuilding(building);
-            return Config.wave.GetServiceSeconds(runtime != null && runtime.HasWorker);
+            double seconds = Config.wave.GetServiceSeconds(runtime != null && runtime.HasWorker);
+            return IsSpeedUpActive(building) && Config.energy != null ? seconds / Config.energy.SpeedUpFactor : seconds;
         }
 
         /// <summary>OUR-34: live numbers of a need in the current wave (all zero outside a wave).</summary>
@@ -283,6 +375,10 @@ namespace ResortEmpire.Core
                 need => Config.GetBuildingForNeed(need)?.building ?? default);
             CurrentWave.StateChanged += (need, from, to) => NeedStateChanged?.Invoke(need, from, to);
             CurrentWave.SuddenRushStarted += rush => SuddenRushStarted?.Invoke(rush);
+            CurrentWave.SpeedUpEnded += need =>
+            {
+                if (Config.GetBuildingForNeed(need) is BuildingDefinition b) SpeedUpEnded?.Invoke(b.building);
+            };
             _incomingRemaining = Config.wave.incomingDuration;
             SetPhase(_incomingRemaining > 0 ? GamePhase.WaveIncoming : GamePhase.WaveActive);
             return true;
@@ -335,10 +431,13 @@ namespace ResortEmpire.Core
                 double satisfaction = WaveSatisfaction.Calculate(CurrentWave, judge);
                 WaveRating rating = WaveSatisfaction.GetRating(satisfaction, judge);
                 int gain = vip ? Config.vip.GetGain(rating) : Config.resortValue?.GetGain(rating) ?? 0;
+
+                // Energy: earned by finishing the wave (or serving the VIPs), by its rating. Never regenerated over time.
+                int energyGain = vip ? Config.vip.GetEnergyGain(rating) : Config.energy?.GetGain(rating) ?? 0;
                 LastWaveResult = new WaveResult(
                     CurrentWave.WaveIndex, CurrentWave.GuestCount, CurrentWave.TotalServed, CurrentWave.TotalUnits, WaveTime,
                     satisfaction, rating, gain,
-                    WaveBreakdown.Create(CurrentWave, WaveTime, judge, Config.breakdown), vip);
+                    WaveBreakdown.Create(CurrentWave, WaveTime, judge, Config.breakdown), vip, energyGain);
                 SetPhase(GamePhase.WaveResolving);
             }
         }
@@ -356,6 +455,9 @@ namespace ResortEmpire.Core
 
             // Resort Value grows with the rating; a weak wave adds 0, never less (it only ever grows).
             ResortValue += LastWaveResult?.ResortValueGain ?? 0;
+
+            // Energy: paid with the wave's result. No cap in the prototype (Build doc §4.6).
+            Energy += LastWaveResult?.EnergyGain ?? 0;
 
             SetPhase(GamePhase.WaveComplete);
             WaveCompleted?.Invoke(LastWaveResult);
@@ -448,11 +550,15 @@ namespace ResortEmpire.Core
             return null;
         }
 
-        /// <summary>OUR-46 / OUR-47: progress per second of a seated unit of <paramref name="need"/>.</summary>
+        /// <summary>
+        /// OUR-46 / OUR-47: progress per second of a seated unit of <paramref name="need"/>, with or without a Worker.
+        /// Before any Speed Up: the wave applies that on top.
+        /// </summary>
         private double GetServiceSpeed(NeedId need)
         {
             BuildingDefinition definition = Config.GetBuildingForNeed(need);
-            return definition == null ? 0 : 1.0 / GetServiceSeconds(definition.building);
+            BuildingRuntime runtime = definition != null ? GetBuilding(definition.building) : null;
+            return runtime == null ? 0 : 1.0 / Config.wave.GetServiceSeconds(runtime.HasWorker);
         }
 
         private void SetPhase(GamePhase phase)

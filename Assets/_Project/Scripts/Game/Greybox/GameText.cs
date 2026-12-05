@@ -87,6 +87,9 @@ namespace ResortEmpire.Game
         /// <summary>Sudden rush: the main choice, a Worker move (Build doc §4.6 "Move Worker here").</summary>
         public const string SuddenRushMoveWorker = "Move Worker here";
 
+        /// <summary>Sudden rush: the bonus choice, an Energy Speed Up of that building (Build doc §4.6 "Use Energy to serve faster").</summary>
+        public static string SuddenRushUseEnergy(EnergySettings energy) => $"Use {Energy(energy.speedUpCost)} {EnergyLabel}";
+
         /// <summary>Sudden rush: close the prompt; the guests come anyway and are served slowly (§4.9).</summary>
         public const string SuddenRushIgnore = "Ignore";
 
@@ -283,6 +286,24 @@ namespace ResortEmpire.Game
         /// <summary>"+100", or "+0" after a weak wave: Resort Value never drops.</summary>
         public static string ResortValueGain(WaveResult result) => $"+{ResortValue(result.ResortValueGain)}";
 
+        // Energy: the count in the top bar, Speed Up on an overloaded building, and what a wave added on Wave Complete.
+        // No lightning glyph: LiberationSans SDF has no ⚡.
+        public const string EnergyLabel = "Energy";
+
+        /// <summary>"12" for the top bar.</summary>
+        public static string Energy(int value) => value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>"+3", or "+0" after a weak wave.</summary>
+        public static string EnergyGain(WaveResult result) => $"+{Energy(result.EnergyGain)}";
+
+        /// <summary>"SPEED UP" with its cost under it ("3 Energy") on an overloaded building.</summary>
+        public static string SpeedUpButton(EnergySettings energy) =>
+            $"SPEED UP\n<size=75%>{Energy(energy.speedUpCost)} {EnergyLabel}</size>";
+
+        /// <summary>"FASTER 12 s" while a Speed Up runs on a building (wave time left, rounded up).</summary>
+        public static string SpeedUpRunning(double secondsLeft) =>
+            $"FASTER {Math.Max(1, (int)Math.Ceiling(secondsLeft - 1e-6))} s";
+
         // VIP guests (OUR-8): the offer before a wave, the VIP visit (a bonus wave) and its result.
         public const string VipOfferTitle = "A VIP group wants to visit!";
         public const string VipAcceptLabel = "ACCEPT";
@@ -309,12 +330,16 @@ namespace ResortEmpire.Game
         public static string VipOfferStrict(VipSettings vip) =>
             $"Very picky: happy only if served within {vip.patienceGrace:0.#} s";
 
-        /// <summary>"Reward: up to +400 Resort Value"</summary>
+        /// <summary>"Reward: up to +400 Resort Value, +8 Energy"</summary>
         public static string VipOfferReward(VipSettings vip)
         {
             int best = 0;
             foreach (WaveRating rating in Enum.GetValues(typeof(WaveRating))) best = Math.Max(best, vip.GetGain(rating));
-            return $"Reward: up to +{ResortValue(best)} {ResortValueLabel}";
+            int bestEnergy = 0;
+            foreach (WaveRating rating in Enum.GetValues(typeof(WaveRating))) bestEnergy = Math.Max(bestEnergy, vip.GetEnergyGain(rating));
+            return bestEnergy > 0
+                ? $"Reward: up to +{ResortValue(best)} {ResortValueLabel}, +{Energy(bestEnergy)} {EnergyLabel}"
+                : $"Reward: up to +{ResortValue(best)} {ResortValueLabel}";
         }
 
         // After the last wave: the same card, with Play Again.
