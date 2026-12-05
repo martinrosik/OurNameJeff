@@ -35,6 +35,7 @@ namespace ResortEmpire.Core
             practice.name = $"{baseConfig.name} (practice wave)";
             practice.wave.waveTimer = arrivalSeconds;
             practice.wave.suddenRushEnabled = false; // the practice wave teaches one problem at a time
+            if (practice.vip != null) practice.vip.enabled = false; // no VIP guest in the practice wave either
             practice.waves = new List<WaveDefinition> { Copy(practiceWave) };
             return practice;
         }

@@ -46,6 +46,16 @@ MonoBehaviour:
   breakdown:
     wentGreatSatisfaction: 80
     noWorkerShare: 0.5
+  vip:
+    enabled: 1
+    firstWave: 2
+    wavesBetween: 2
+    chance: 0.3
+    groupSize: 4
+    waveTimer: 20
+    patienceGrace: 4
+    patienceFloorAfter: 15
+    resortValueGainPerRating: 000000000000000064000000c80000002c01000090010000i
   needs:
   - need: 0
     displayName: Rooms

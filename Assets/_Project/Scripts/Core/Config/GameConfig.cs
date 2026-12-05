@@ -22,6 +22,9 @@ namespace ResortEmpire.Core
         [Tooltip("Wave Complete breakdown: which needs went great and what the others need (UI doc S4, AC6).")]
         public WaveBreakdownSettings breakdown = new WaveBreakdownSettings();
 
+        [Tooltip("VIP guests: higher demands, stricter rating, higher reward.")]
+        public VipSettings vip = new VipSettings();
+
         [Tooltip("One entry per need.")]
         public List<NeedDefinition> needs = new List<NeedDefinition>();
 

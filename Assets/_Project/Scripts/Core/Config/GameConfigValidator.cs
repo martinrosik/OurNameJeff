@@ -41,6 +41,7 @@ namespace ResortEmpire.Core
 
             ValidateSatisfaction(config.satisfaction, errors);
             ValidateResortValue(config.resortValue, errors);
+            ValidateVip(config, errors);
             if (config.breakdown == null) errors.Add("Wave Complete breakdown settings are missing.");
             ValidateNeeds(config, errors);
             ValidateBuildings(config, errors);
@@ -115,6 +116,42 @@ namespace ResortEmpire.Core
                 // Resort Value only grows (GDD §7.6): a weak wave adds 0, never takes any away.
                 if (gains[i] < 0) errors.Add($"Resort Value: gainPerRating value {i + 1} ({gains[i]}) must be 0 or more, Resort Value never drops.");
                 if (i > 0 && gains[i] < gains[i - 1]) errors.Add($"Resort Value: gainPerRating must not drop with a better rating: value {i + 1} ({gains[i]}) is below value {i} ({gains[i - 1]}).");
+            }
+        }
+
+        private static void ValidateVip(GameConfig config, List<string> errors)
+        {
+            VipSettings vip = config.vip;
+            if (vip == null)
+            {
+                errors.Add("VIP settings are missing.");
+                return;
+            }
+
+            if (!vip.enabled) return;
+            if (vip.firstWave < 1) errors.Add($"VIP: firstWave must be at least 1 (is {vip.firstWave}).");
+            if (vip.wavesBetween < 0) errors.Add($"VIP: wavesBetween must be 0 or more (is {vip.wavesBetween}).");
+            if (vip.chance < 0f || vip.chance > 1f) errors.Add($"VIP: chance must be between 0 and 1 (is {vip.chance}).");
+            if (vip.groupSize < 1) errors.Add($"VIP: groupSize must be at least 1 (is {vip.groupSize}).");
+            if (vip.waveTimer < 1f) errors.Add($"VIP: waveTimer must be at least 1 s (is {vip.waveTimer}).");
+            if (vip.patienceFloorAfter <= vip.patienceGrace) errors.Add($"VIP: patienceFloorAfter ({vip.patienceFloorAfter}) must be above patienceGrace ({vip.patienceGrace}).");
+            if (config.satisfaction != null && (vip.patienceGrace > config.satisfaction.patienceGrace || vip.patienceFloorAfter > config.satisfaction.patienceFloorAfter))
+            {
+                errors.Add("VIP: a VIP must be judged at least as strictly as an ordinary guest (patienceGrace and patienceFloorAfter no longer than the ordinary ones).");
+            }
+
+
+            int[] gains = vip.resortValueGainPerRating;
+            if (gains == null || gains.Length != 6)
+            {
+                errors.Add("VIP: resortValueGainPerRating needs 6 values: 1, 2, 3, 4, 5 stars and Perfect.");
+                return;
+            }
+
+            for (int i = 0; i < gains.Length; i++)
+            {
+                if (gains[i] < 0) errors.Add($"VIP: resortValueGainPerRating value {i + 1} ({gains[i]}) must be 0 or more, Resort Value never drops.");
+                if (i > 0 && gains[i] < gains[i - 1]) errors.Add($"VIP: resortValueGainPerRating must not drop with a better rating: value {i + 1} ({gains[i]}) is below value {i} ({gains[i - 1]}).");
             }
         }
 

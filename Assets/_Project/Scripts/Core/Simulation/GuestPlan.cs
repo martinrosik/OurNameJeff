@@ -121,6 +121,7 @@ namespace ResortEmpire.Core
                     guests.Add(target);
                 }
 
+                target.IsVip = wave.IsVip;
                 target.Add(unit);
             }
 
@@ -150,6 +151,9 @@ namespace ResortEmpire.Core
 
         public IReadOnlyList<GuestVisit> Visits => _visits;
         public int Count => _visits.Count;
+
+        /// <summary>A VIP guest of a VIP visit (<see cref="WaveSimulation.IsVip"/>): shown gold, with a sparkle trail.</summary>
+        public bool IsVip { get; internal set; }
 
         public bool Carries(NeedId need)
         {

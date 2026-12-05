@@ -100,6 +100,7 @@ namespace ResortEmpire.Core
             _buildingForNeed = buildingForNeed;
             ScheduledRushTime = pickRushNeed != null ? Math.Max(0, settings.suddenRushTime) : double.PositiveInfinity;
             WaveIndex = forecast.WaveIndex;
+            IsVip = forecast.IsVip;
             GuestCount = forecast.Guests;
             WaveTimer = waveTimer;
             foreach (NeedDemand demand in forecast.Demand)
@@ -155,6 +156,9 @@ namespace ResortEmpire.Core
 
         public int WaveIndex { get; }
         public int WaveNumber => WaveIndex + 1;
+
+        /// <summary>VIP guests: this is a VIP visit (bonus wave), not an ordinary wave. See <see cref="VipSettings"/>.</summary>
+        public bool IsVip { get; }
 
         /// <summary>Guests shown arriving (visual; each carries about 2 of the need units). See <see cref="GuestPlan"/>.</summary>
         public int GuestCount { get; }

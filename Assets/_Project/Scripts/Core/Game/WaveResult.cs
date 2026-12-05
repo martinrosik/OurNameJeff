@@ -11,8 +11,9 @@ namespace ResortEmpire.Core
     {
         public WaveResult(
             int waveIndex, int guests, int unitsServed, int totalUnits, double duration, double satisfaction, WaveRating rating,
-            int resortValueGain = 0, WaveBreakdown breakdown = null)
+            int resortValueGain = 0, WaveBreakdown breakdown = null, bool isVip = false)
         {
+            IsVip = isVip;
             ResortValueGain = Math.Max(0, resortValueGain);
             Breakdown = breakdown ?? WaveBreakdown.Empty;
             WaveIndex = waveIndex;
@@ -49,5 +50,11 @@ namespace ResortEmpire.Core
 
         /// <summary>Wave Complete breakdown: which needs went great and what the others need (UI doc S4, AC6).</summary>
         public WaveBreakdown Breakdown { get; }
+
+        /// <summary>
+        /// VIP guests: the result of a VIP visit (bonus wave). Judged with the VIP patience; <see cref="ResortValueGain"/>
+        /// is the VIP reward. It doesn't count as one of the ordinary waves.
+        /// </summary>
+        public bool IsVip { get; }
     }
 }
