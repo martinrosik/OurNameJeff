@@ -5,7 +5,7 @@ namespace ResortEmpire.Core
 {
     /// <summary>
     /// Energy (GDD §7.5, Build doc §4.6): an optional boost, never a gate. The player earns it by finishing a wave (and a
-    /// VIP visit, <see cref="VipSettings.energyGainPerRating"/>) and may spend it on <b>Speed Up</b>: an overloaded building
+    /// VIP group, <see cref="VipSettings.energyGainPerRating"/>) and may spend it on <b>Speed Up</b>: an overloaded building
     /// serves faster for a while, once per building per wave. It never regenerates over time and the prototype has no cap.
     /// 5 stars must be reachable without spending any (HR2): Energy only changes service speed, never the rating rules.
     /// All numbers are TUNING.

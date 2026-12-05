@@ -46,11 +46,62 @@ namespace ResortEmpire.Core
                 foreach (GuestVisit visit in _guests[i].Visits) taken.Add((visit.Need, visit.Unit));
             }
 
-            kept.AddRange(Plan(wave, taken, Math.Max(1, _guests.Count - keepFirst + Math.Max(0, extraGuests))));
+            // VIP guests not yet off the boat are planned again as VIPs, so only the ordinary ones count here.
+            int ordinaryLeft = 0;
+            for (int i = keepFirst; i < _guests.Count; i++)
+            {
+                if (!_guests[i].IsVip) ordinaryLeft++;
+            }
+
+            kept.AddRange(Plan(wave, taken, Math.Max(1, ordinaryLeft + Math.Max(0, extraGuests))));
             return new GuestPlan(kept);
         }
 
         private static List<PlannedGuest> Plan(WaveSimulation wave, HashSet<(NeedId, int)> skip, int wantedGuests)
+        {
+            // VIP guests: VIP i carries the i-th VIP unit of every need. VIPs already on the island (in skip) stay as they
+            // are; the others become guests of their own. Ordinary guests never carry a VIP unit.
+            var vips = new List<PlannedGuest>();
+            if (wave.HasVips)
+            {
+                skip = new HashSet<(NeedId, int)>(skip);
+                var vipUnits = new List<(NeedId Need, IReadOnlyList<int> Units)>();
+                foreach (NeedId need in wave.Needs) vipUnits.Add((need, wave.GetVipUnits(need)));
+
+                for (int i = 0; i < wave.VipGuestCount; i++)
+                {
+                    var vip = new PlannedGuest { IsVip = true };
+                    bool kept = false;
+                    foreach ((NeedId need, IReadOnlyList<int> units) in vipUnits)
+                    {
+                        if (i >= units.Count) continue;
+                        kept |= skip.Contains((need, units[i]));
+                        vip.Add(new GuestVisit(need, units[i], wave.GetArrivalTime(need, units[i])));
+                    }
+
+                    foreach (GuestVisit visit in vip.Visits) skip.Add((visit.Need, visit.Unit));
+                    if (!kept && vip.Count > 0)
+                    {
+                        vip.SortVisits();
+                        vips.Add(vip);
+                    }
+                }
+            }
+
+            List<PlannedGuest> guests = PlanOrdinary(wave, skip, wantedGuests);
+
+            // Guests step off in list order, each when its first unit is released: every VIP goes where its first fits.
+            foreach (PlannedGuest vip in vips)
+            {
+                int at = 0;
+                while (at < guests.Count && guests[at].Visits[0].Time <= vip.Visits[0].Time) at++;
+                guests.Insert(at, vip);
+            }
+
+            return guests;
+        }
+
+        private static List<PlannedGuest> PlanOrdinary(WaveSimulation wave, HashSet<(NeedId, int)> skip, int wantedGuests)
         {
             var units = new List<GuestVisit>();
             int needCount = 0;
@@ -121,7 +172,6 @@ namespace ResortEmpire.Core
                     guests.Add(target);
                 }
 
-                target.IsVip = wave.IsVip;
                 target.Add(unit);
             }
 
@@ -152,8 +202,15 @@ namespace ResortEmpire.Core
         public IReadOnlyList<GuestVisit> Visits => _visits;
         public int Count => _visits.Count;
 
-        /// <summary>A VIP guest of a VIP visit (<see cref="WaveSimulation.IsVip"/>): shown gold, with a sparkle trail.</summary>
+        /// <summary>A VIP guest (<see cref="WaveSimulation.HasVips"/>): one visit to every building, shown gold with a sparkle trail.</summary>
         public bool IsVip { get; internal set; }
+
+        /// <summary>VIP guests: visits in arrival order (ties in need order).</summary>
+        internal void SortVisits() => _visits.Sort((a, b) =>
+        {
+            int byTime = a.Time.CompareTo(b.Time);
+            return byTime != 0 ? byTime : ((int)a.Need).CompareTo((int)b.Need);
+        });
 
         public bool Carries(NeedId need)
         {

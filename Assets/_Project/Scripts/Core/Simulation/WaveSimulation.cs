@@ -80,6 +80,11 @@ namespace ResortEmpire.Core
         /// need gets it (the one whose building has no Worker then); it may answer null, and then nothing happens.
         /// </param>
         /// <param name="buildingForNeed">Sudden rush: the building that serves a need (for <see cref="SuddenRush.Building"/>).</param>
+        /// <param name="vipGroup">
+        /// VIP guests: how many VIP guests join this wave (0: none). Each brings one extra unit of every need in the wave,
+        /// on top of its demand, arriving between <paramref name="vipArrivalTime"/> and that plus
+        /// <paramref name="vipArrivalSpread"/> (VIP i at arrivalTime + i × spread ÷ group).
+        /// </param>
         public WaveSimulation(
             WaveForecast forecast,
             double waveTimer,
@@ -87,7 +92,10 @@ namespace ResortEmpire.Core
             Func<NeedId, double> serviceSpeedForNeed = null,
             WaveSettings settings = null,
             Func<NeedId?> pickRushNeed = null,
-            Func<NeedId, BuildingId> buildingForNeed = null)
+            Func<NeedId, BuildingId> buildingForNeed = null,
+            int vipGroup = 0,
+            double vipArrivalTime = 0,
+            double vipArrivalSpread = 0)
         {
             if (forecast == null) throw new ArgumentNullException(nameof(forecast));
             if (seatsForNeed == null) throw new ArgumentNullException(nameof(seatsForNeed));
@@ -104,7 +112,6 @@ namespace ResortEmpire.Core
             _buildingForNeed = buildingForNeed;
             ScheduledRushTime = pickRushNeed != null ? Math.Max(0, settings.suddenRushTime) : double.PositiveInfinity;
             WaveIndex = forecast.WaveIndex;
-            IsVip = forecast.IsVip;
             GuestCount = forecast.Guests;
             WaveTimer = waveTimer;
             foreach (NeedDemand demand in forecast.Demand)
@@ -115,7 +122,53 @@ namespace ResortEmpire.Core
                 _needList.Add(queue);
             }
 
+            // VIP guests: their units join every need of the wave, merged into its schedule by arrival time.
+            VipGuestCount = Math.Max(0, vipGroup);
+            if (VipGuestCount > 0)
+            {
+                var times = new double[VipGuestCount];
+                for (int i = 0; i < VipGuestCount; i++)
+                {
+                    times[i] = Math.Min(waveTimer, Math.Max(0, vipArrivalTime) + i * Math.Max(0, vipArrivalSpread) / VipGuestCount);
+                }
+
+                foreach (NeedQueue queue in _needList)
+                {
+                    if (queue.Total > 0) queue.AddUnits(times, vip: true);
+                }
+
+                VipArrivalTime = times[0];
+            }
+
             ReadSpeeds();
+        }
+
+        /// <summary>VIP guests: how many VIP guests are in this wave (0: none).</summary>
+        public int VipGuestCount { get; }
+
+        /// <summary>VIP guests: whether this wave has any.</summary>
+        public bool HasVips => VipGuestCount > 0;
+
+        /// <summary>VIP guests: wave time the first VIP arrives (0 without VIPs).</summary>
+        public double VipArrivalTime { get; }
+
+        /// <summary>VIP guests: whether unit <paramref name="unit"/> (0-based, arrival order) of a need is a VIP's.</summary>
+        public bool IsVipUnit(NeedId need, int unit) =>
+            _needs.TryGetValue(need, out NeedQueue queue) && unit >= 0 && unit < queue.VipUnits.Count && queue.VipUnits[unit];
+
+        /// <summary>VIP guests: the VIPs' unit indices of a need, in arrival order (VIP i's unit is the i-th).</summary>
+        public IReadOnlyList<int> GetVipUnits(NeedId need)
+        {
+            var units = new List<int>();
+            if (_needs.TryGetValue(need, out NeedQueue queue))
+            {
+                for (int i = 0; i < queue.VipUnits.Count; i++)
+                {
+                    if (queue.VipUnits[i]) units.Add(i);
+                }
+            }
+
+            return units;
         }
 
         /// <summary>OUR-38 / OUR-39: a need changed state (need, from, to).</summary>
@@ -192,8 +245,6 @@ namespace ResortEmpire.Core
         public int WaveIndex { get; }
         public int WaveNumber => WaveIndex + 1;
 
-        /// <summary>VIP guests: this is a VIP visit (bonus wave), not an ordinary wave. See <see cref="VipSettings"/>.</summary>
-        public bool IsVip { get; }
 
         /// <summary>Guests shown arriving (visual; each carries about 2 of the need units). See <see cref="GuestPlan"/>.</summary>
         public int GuestCount { get; }
@@ -479,6 +530,7 @@ namespace ResortEmpire.Core
                 {
                     // Steady rate demand ÷ waveTimer: unit k arrives at (k + 1) × waveTimer ÷ demand.
                     ArrivalTimes.Add((k + 1) * waveTimer / Total);
+                    VipUnits.Add(false);
                 }
             }
 
@@ -491,13 +543,14 @@ namespace ResortEmpire.Core
             /// Sudden rush: extra units arriving at <paramref name="times"/> (all later than now). Merged into the
             /// schedule so it stays in time order; units already here keep their place.
             /// </summary>
-            public void AddUnits(IReadOnlyList<double> times)
+            public void AddUnits(IReadOnlyList<double> times, bool vip = false)
             {
                 foreach (double time in times)
                 {
                     int index = Arrived;
                     while (index < ArrivalTimes.Count && ArrivalTimes[index] <= time) index++;
                     ArrivalTimes.Insert(index, time);
+                    VipUnits.Insert(index, vip);
                     Total++;
                 }
             }
@@ -536,6 +589,9 @@ namespace ResortEmpire.Core
                 return waiting;
             }
             public List<double> ArrivalTimes { get; } = new List<double>();
+
+            /// <summary>VIP guests: whether each unit (same order as <see cref="ArrivalTimes"/>) is a VIP's.</summary>
+            public List<bool> VipUnits { get; } = new List<bool>();
             public int Arrived { get; private set; }
             public int Seated => _remaining.Count;
             public int Served { get; private set; }

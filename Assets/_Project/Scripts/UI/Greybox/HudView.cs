@@ -182,7 +182,7 @@ namespace ResortEmpire.UI
 
             _startWave.SetLabel(GameText.WelcomeGuestsForWave(forecast));
             _title.text = GameText.ForecastTitle(forecast);
-            _subtitle.text = GameText.ForecastGuests(forecast);
+            _subtitle.text = GameText.ForecastGuests(forecast, game.HasVipsNextWave ? game.VipGroupSize : 0); // "+ 4 VIPs" once accepted
 
             int index = 0;
             foreach (NeedDemand demand in forecast.Demand)

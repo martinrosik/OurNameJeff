@@ -68,7 +68,7 @@ namespace ResortEmpire.Editor
                 speedUpDuration = 15f,
             };
 
-            // VIP guests: now and then a VIP group asks to visit between two waves, as a bonus wave. Higher demands (every
+            // VIP guests: now and then a VIP group asks to join a wave, on top of its ordinary guests. Higher demands (every
             // need on the island), stricter rating, higher reward. Not in the Build doc numbers yet: placeholders, TUNING.
             config.vip = new VipSettings
             {
@@ -77,7 +77,8 @@ namespace ResortEmpire.Editor
                 wavesBetween = 2,
                 chance = 0.3f,
                 groupSize = 4,
-                waveTimer = 20f,
+                arrivalTime = 20f,
+                arrivalSpread = 8f,
                 patienceGrace = 4f,
                 patienceFloorAfter = 15f,
                 resortValueGainPerRating = new[] { 0, 0, 100, 200, 300, 400 },

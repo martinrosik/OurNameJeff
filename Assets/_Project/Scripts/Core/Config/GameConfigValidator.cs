@@ -165,7 +165,8 @@ namespace ResortEmpire.Core
             if (vip.wavesBetween < 0) errors.Add($"VIP: wavesBetween must be 0 or more (is {vip.wavesBetween}).");
             if (vip.chance < 0f || vip.chance > 1f) errors.Add($"VIP: chance must be between 0 and 1 (is {vip.chance}).");
             if (vip.groupSize < 1) errors.Add($"VIP: groupSize must be at least 1 (is {vip.groupSize}).");
-            if (vip.waveTimer < 1f) errors.Add($"VIP: waveTimer must be at least 1 s (is {vip.waveTimer}).");
+            if (config.wave != null && vip.arrivalTime + vip.arrivalSpread >= config.wave.waveTimer) errors.Add($"VIP: the group must step off inside the arrivals: arrivalTime + arrivalSpread ({vip.arrivalTime + vip.arrivalSpread}) must be below waveTimer ({config.wave.waveTimer}).");
+            if (config.wave != null && config.wave.suddenRushEnabled && vip.arrivalTime + vip.arrivalSpread >= config.wave.suddenRushTime) errors.Add($"VIP: the group must have stepped off before the Sudden rush: arrivalTime + arrivalSpread ({vip.arrivalTime + vip.arrivalSpread}) must be below suddenRushTime ({config.wave.suddenRushTime}).");
             if (vip.patienceFloorAfter <= vip.patienceGrace) errors.Add($"VIP: patienceFloorAfter ({vip.patienceFloorAfter}) must be above patienceGrace ({vip.patienceGrace}).");
             if (config.satisfaction != null && (vip.patienceGrace > config.satisfaction.patienceGrace || vip.patienceFloorAfter > config.satisfaction.patienceFloorAfter))
             {

@@ -11,9 +11,9 @@ namespace ResortEmpire.Core
     {
         public WaveResult(
             int waveIndex, int guests, int unitsServed, int totalUnits, double duration, double satisfaction, WaveRating rating,
-            int resortValueGain = 0, WaveBreakdown breakdown = null, bool isVip = false, int energyGain = 0)
+            int resortValueGain = 0, WaveBreakdown breakdown = null, VipResult vip = null, int energyGain = 0)
         {
-            IsVip = isVip;
+            Vip = vip;
             EnergyGain = Math.Max(0, energyGain);
             ResortValueGain = Math.Max(0, resortValueGain);
             Breakdown = breakdown ?? WaveBreakdown.Empty;
@@ -50,18 +50,21 @@ namespace ResortEmpire.Core
         public int ResortValueGain { get; }
 
         /// <summary>
-        /// Energy this wave added, from its rating (<see cref="EnergySettings.gainPerRating"/>, or
-        /// <see cref="VipSettings.energyGainPerRating"/> for a VIP visit). 0 or more.
+        /// Energy this wave added, from its rating (<see cref="EnergySettings.gainPerRating"/>). The VIPs' Energy is in
+        /// <see cref="Vip"/>. 0 or more.
         /// </summary>
         public int EnergyGain { get; }
 
         /// <summary>Wave Complete breakdown: which needs went great and what the others need (UI doc S4, AC6).</summary>
         public WaveBreakdown Breakdown { get; }
 
-        /// <summary>
-        /// VIP guests: the result of a VIP visit (bonus wave). Judged with the VIP patience; <see cref="ResortValueGain"/>
-        /// is the VIP reward. It doesn't count as one of the ordinary waves.
-        /// </summary>
-        public bool IsVip { get; }
+        /// <summary>VIP guests: how the wave's VIP group went, and its extra reward; null when the wave had none.</summary>
+        public VipResult Vip { get; }
+
+        /// <summary>Resort Value the wave added in all: its own gain plus the VIPs'.</summary>
+        public int TotalResortValueGain => ResortValueGain + (Vip?.ResortValueGain ?? 0);
+
+        /// <summary>Energy the wave added in all: its own gain plus the VIPs'.</summary>
+        public int TotalEnergyGain => EnergyGain + (Vip?.EnergyGain ?? 0);
     }
 }

@@ -7,10 +7,10 @@ using UnityEngine.UI;
 namespace ResortEmpire.UI
 {
     /// <summary>
-    /// VIP guests (OUR-15): when a VIP group asks to visit before the next wave, a gold card in the middle of the dimmed
-    /// screen asks the player to choose. It shows what the VIPs want, how picky they are and the best reward.
-    /// <b>Accept</b>: the group comes first, as a bonus wave (WELCOME VIPS), then the ordinary wave as planned.
-    /// <b>Decline</b>: the ordinary wave is next, no penalty. The card stays until the player picks one.
+    /// VIP guests (OUR-15): when a VIP group asks to join the next wave, a gold card in the middle of the dimmed screen asks
+    /// the player to choose. It shows what the VIPs want, how picky they are and the best reward.
+    /// <b>Accept</b>: the group arrives during the next wave, on top of its ordinary guests.
+    /// <b>Decline</b>: the wave plays with its ordinary guests only, no penalty. The card stays until the player picks one.
     /// </summary>
     internal sealed class VipOfferView
     {
@@ -20,6 +20,7 @@ namespace ResortEmpire.UI
 
         private readonly GreyboxUI _owner;
         private readonly GameObject _root;
+        private readonly TextMeshProUGUI _title;
         private readonly TextMeshProUGUI _needs;
         private readonly TextMeshProUGUI _strict;
         private readonly TextMeshProUGUI _reward;
@@ -46,8 +47,11 @@ namespace ResortEmpire.UI
             TextMeshProUGUI badgeText = UIFactory.Text("Label", badge.transform, "VIP", 14, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
             badgeText.rectTransform.Fill(0, 0, 0, 0);
 
-            TextMeshProUGUI title = UIFactory.Text("Title", card.transform, GameText.VipOfferTitle, 17, UIFactory.Ink, TextAlignmentOptions.Center, FontStyles.Bold);
-            title.rectTransform.At(top, top, new Vector2(0f, -36f), new Vector2(ContentWidth, 24f));
+            _title = UIFactory.Text("Title", card.transform, string.Empty, 17, UIFactory.Ink, TextAlignmentOptions.Center, FontStyles.Bold);
+            _title.rectTransform.At(top, top, new Vector2(0f, -36f), new Vector2(ContentWidth, 24f));
+            _title.enableAutoSizing = true;
+            _title.fontSizeMin = 11f;
+            _title.fontSizeMax = 17f;
 
             _needs = Line("Needs", card.transform, -62f, FontStyles.Bold);
             _strict = Line("Strict", card.transform, -80f, FontStyles.Normal);
@@ -80,7 +84,8 @@ namespace ResortEmpire.UI
             if (_root.activeSelf != show) _root.SetActive(show);
             if (!show) return;
 
-            _needs.text = GameText.VipOfferNeeds(game, game.GetVipForecast());
+            _title.text = GameText.VipOfferTitle(game);
+            _needs.text = GameText.VipOfferNeeds(game);
             _strict.text = GameText.VipOfferStrict(game.Config.vip);
             _reward.text = GameText.VipOfferReward(game.Config.vip);
         }

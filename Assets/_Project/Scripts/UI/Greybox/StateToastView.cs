@@ -80,9 +80,9 @@ namespace ResortEmpire.UI
                 }
             }
 
-            // VIP guests: once per VIP visit, as the group steps off the boat.
+            // VIP guests: once per wave, as the VIP group starts stepping off the boat.
             WaveSimulation wave = game.CurrentWave;
-            if (game.Phase == GamePhase.WaveActive && wave != null && wave.IsVip && wave != _vipAnnounced)
+            if (game.Phase == GamePhase.WaveActive && wave != null && wave.HasVips && wave != _vipAnnounced && wave.Time >= wave.VipArrivalTime)
             {
                 _vipAnnounced = wave;
                 Show(GameText.VipArrivingTitle, GameText.VipArrivingDetail, GreyboxPalette.StarEarnedOutline);
