@@ -126,7 +126,7 @@ namespace ResortEmpire.UI
         /// </summary>
         private void ShowWaveComplete(ResortGame game, WaveResult result)
         {
-            _title.text = GameText.WaveCompleteTitle(result.WaveNumber);
+            _title.text = GameText.WaveCompleteTitle(result); // VIP VISIT COMPLETE after a VIP visit
             _continue.SetLabel(_owner.ContinueLabelOverride ?? GameText.ContinueLabel);
 
             // Perfect is a sixth tier above five stars: it shows all five plus the PERFECT! label.

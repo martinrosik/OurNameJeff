@@ -14,6 +14,7 @@ namespace ResortEmpire.UI
     /// OUR-37: the Wave Needs Panel (<see cref="NeedsPanelView"/>) uses the side area to the right during the wave.
     /// OUR-38 / OUR-39: building state changes show a short message over the island (<see cref="StateToastView"/>).
     /// OUR-40: <see cref="WaveCompleteView"/> tells the player the wave is over.
+    /// VIP guests: <see cref="VipOfferView"/> lets the player accept or decline a VIP before the wave.
     /// Settings: a gear in the top-right corner opens <see cref="SettingsView"/> (sound, PLAY TUTORIAL AGAIN).
     /// Tutorial: in the Tutorial scene, TutorialController hides the gear, draws its bubbles on a canvas of its own over
     /// this one, limits which buildings open and when Welcome Guests works, and swaps Wave Complete's Continue for
@@ -46,6 +47,7 @@ namespace ResortEmpire.UI
         private StateToastView _stateToast;
         private SuddenRushPromptView _suddenRush;
         private WaveCompleteView _waveComplete;
+        private VipOfferView _vipOffer;
         private IslandView _island;
 
         internal HudView Hud => _hud;
@@ -55,6 +57,7 @@ namespace ResortEmpire.UI
         internal StateToastView StateToast => _stateToast;
         internal SuddenRushPromptView SuddenRush => _suddenRush;
         internal WaveCompleteView WaveComplete => _waveComplete;
+        internal VipOfferView VipOffer => _vipOffer;
         internal ResortGame Game => _game;
 
         /// <summary>The area right of the island, below the top bar (forecast now; needs panel OUR-37 during the wave).</summary>
@@ -112,7 +115,7 @@ namespace ResortEmpire.UI
         private void Update()
         {
             // OUR-45: a tap (released press) on a building, not on the UI, opens its Worker allocation sheet.
-            if (_game == null || _island == null || _workers.IsOpen || _settings.IsOpen) return;
+            if (_game == null || _island == null || _workers.IsOpen || _settings.IsOpen || _vipOffer.IsVisible) return;
             Pointer pointer = Pointer.current;
             if (pointer == null || !pointer.press.wasReleasedThisFrame) return;
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
@@ -137,6 +140,7 @@ namespace ResortEmpire.UI
             _stateToast.Refresh(_game);
             _workers.Refresh(_game);
             _waveComplete.Refresh(_game);
+            _vipOffer.Refresh(_game);
         }
 
         /// <summary>OUR-45: opens the Worker allocation sheet for a building (a tap on the island or a needs-panel row).</summary>
@@ -227,6 +231,7 @@ namespace ResortEmpire.UI
             _settings = new SettingsView(this, safe, settingsIcon); // its menu moves to the front when it opens
             _workers = new WorkerAllocationView(this, safe); // last, so it draws over the HUD
             _waveComplete = new WaveCompleteView(this, canvasObject.transform); // on the canvas, so the dim also covers the notch area
+            _vipOffer = new VipOfferView(this, canvasObject.transform); // VIP guests: accept or decline before the wave
         }
     }
 }

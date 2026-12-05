@@ -74,6 +74,13 @@ namespace ResortEmpire.Game
         [SerializeField, Min(0.05f)] private float moodBubbleSize = 0.6f;
 
         private const float FadeSeconds = 0.35f;
+        private const float VipScale = 1.25f;
+
+        // VIP guests: a trail of gold sparkles behind them while they walk.
+        private const float SparkleInterval = 0.06f;
+        private const float SparkleSeconds = 0.8f;
+        private const float SparkleSize = 0.16f;
+        private static readonly Color SparkleColor = new Color(1f, 0.82f, 0.2f);
         private const float BubblePopSeconds = 0.15f;
         private const float PathSpread = 0.14f;
         private const float StepSeconds = 0.05f;
@@ -81,6 +88,8 @@ namespace ResortEmpire.Game
         private readonly List<Walker> _walkers = new List<Walker>();
         private readonly Stack<SpriteRenderer> _pool = new Stack<SpriteRenderer>();
         private readonly Stack<SpriteRenderer> _bubblePool = new Stack<SpriteRenderer>();
+        private readonly List<Sparkle> _sparkles = new List<Sparkle>();
+        private readonly Stack<SpriteRenderer> _sparklePool = new Stack<SpriteRenderer>();
         private readonly List<(NeedId Need, double DelaySeconds)> _shownDelays = new List<(NeedId Need, double DelaySeconds)>();
         private SatisfactionSettings _satisfaction;
         private readonly Dictionary<NeedId, Building> _buildings = new Dictionary<NeedId, Building>();
@@ -197,7 +206,8 @@ namespace ResortEmpire.Game
         /// <summary>Sends out guests whose first unit the Core has released. Called by <see cref="IslandView"/>.</summary>
         public void Refresh(ResortGame game, IslandView island)
         {
-            _satisfaction = game.Config.satisfaction;
+            // VIP guests: a VIP visit is judged with the VIPs' shorter patience (bubbles and live bar alike).
+            _satisfaction = game.GetSatisfactionSettings(game.CurrentWave);
 
             if (game.CurrentWave != _wave)
             {
@@ -264,9 +274,13 @@ namespace ResortEmpire.Game
 
         private void Update() => Step(Time.deltaTime);
 
+        /// <summary>Gold sparkles on the island right now (the VIP's trail).</summary>
+        internal int SparkleCount => _sparkles.Count;
+
         private void Step(float dt)
         {
             _nextSpawnDelay = Mathf.Max(0f, _nextSpawnDelay - dt);
+            StepSparkles(dt);
             for (int i = _walkers.Count - 1; i >= 0; i--)
             {
                 if (!StepWalker(_walkers[i], dt))
@@ -280,6 +294,73 @@ namespace ResortEmpire.Game
                     StepBubble(_walkers[i], dt);
                 }
             }
+        }
+
+        /// <summary>VIP guests: drops new sparkles behind every walking VIP and fades the old ones out.</summary>
+        private void StepSparkles(float dt)
+        {
+            for (int i = _sparkles.Count - 1; i >= 0; i--)
+            {
+                Sparkle sparkle = _sparkles[i];
+                sparkle.Age += dt;
+                float t = sparkle.Age / SparkleSeconds;
+                if (t >= 1f)
+                {
+                    sparkle.Renderer.gameObject.SetActive(false);
+                    _sparklePool.Push(sparkle.Renderer);
+                    _sparkles.RemoveAt(i);
+                    continue;
+                }
+
+                Transform tr = sparkle.Renderer.transform;
+                tr.localPosition += new Vector3(0f, 0.12f * dt, 0f); // drifts up a little
+                tr.localScale = Vector3.one * (sparkle.Size * (1f - 0.6f * t));
+                tr.localRotation = Quaternion.Euler(0f, 0f, sparkle.Spin * sparkle.Age);
+                sparkle.Renderer.color = new Color(SparkleColor.r, SparkleColor.g, SparkleColor.b, (1f - t) * Mathf.Min(1f, sparkle.Alpha));
+            }
+
+            foreach (Walker walker in _walkers)
+            {
+                if (!walker.Guest.IsVip || walker.State == WalkerState.Inside || walker.State == WalkerState.Waiting) continue;
+                float alpha = walker.Renderer.color.a;
+                if (alpha <= 0.05f) continue;
+
+                walker.SparkleTime -= dt;
+                if (walker.SparkleTime > 0f) continue;
+                walker.SparkleTime = SparkleInterval;
+                DropSparkle(walker.Renderer.transform.localPosition, alpha);
+            }
+        }
+
+        private void DropSparkle(Vector3 at, float alpha)
+        {
+            SpriteRenderer renderer;
+            if (_sparklePool.Count > 0)
+            {
+                renderer = _sparklePool.Pop();
+                renderer.gameObject.SetActive(true);
+            }
+            else
+            {
+                var go = new GameObject("VipSparkle");
+                go.transform.SetParent(transform, false);
+                renderer = go.AddComponent<SpriteRenderer>();
+                renderer.sprite = VipSparkleArt.Get();
+            }
+
+            renderer.sortingOrder = sortingOrder - 1; // behind the guests
+            float height = guestHeight * VipScale;
+            renderer.transform.localPosition = at + new Vector3(Spread() * 1.2f, height * (0.15f + 0.5f * (float)_random.NextDouble()), 0f);
+            float size = SparkleSize * (0.7f + 0.6f * (float)_random.NextDouble());
+            renderer.transform.localScale = Vector3.one * size;
+            renderer.color = new Color(SparkleColor.r, SparkleColor.g, SparkleColor.b, alpha);
+            _sparkles.Add(new Sparkle
+            {
+                Renderer = renderer,
+                Size = size,
+                Alpha = alpha,
+                Spin = ((float)_random.NextDouble() * 2f - 1f) * 180f,
+            });
         }
 
         /// <summary>
@@ -532,9 +613,11 @@ namespace ResortEmpire.Game
 
             SpriteRenderer renderer = Take();
             renderer.transform.localPosition = dockPosition + spread * 0.5f;
-            float scale = guestHeight / Mathf.Max(0.01f, look.walkFront[0].bounds.size.y);
+            // VIP guests: a little bigger and gold, so the player spots them.
+            float scale = guestHeight * (guest.IsVip ? VipScale : 1f) / Mathf.Max(0.01f, look.walkFront[0].bounds.size.y);
             renderer.transform.localScale = new Vector3(scale, scale, 1f);
-            renderer.color = new Color(1f, 1f, 1f, 0f);
+            Color tint = guest.IsVip ? GreyboxPalette.StarEarned : Color.white;
+            renderer.color = new Color(tint.r, tint.g, tint.b, 0f);
             renderer.sortingOrder = sortingOrder;
 
             var walker = new Walker(renderer, look, guest, spread)
@@ -605,6 +688,13 @@ namespace ResortEmpire.Game
             }
 
             _walkers.Clear();
+            foreach (Sparkle sparkle in _sparkles)
+            {
+                sparkle.Renderer.gameObject.SetActive(false);
+                _sparklePool.Push(sparkle.Renderer);
+            }
+
+            _sparkles.Clear();
             _buildings.Clear();
             _shownDelays.Clear();
             LatestFeedback = null;
@@ -697,6 +787,18 @@ namespace ResortEmpire.Game
             public SpriteRenderer Bubble;
             public GuestMood Mood;
             public float BubbleTime;
+
+            /// <summary>VIP guests: seconds until the next gold sparkle drops.</summary>
+            public float SparkleTime;
+        }
+
+        private sealed class Sparkle
+        {
+            public SpriteRenderer Renderer;
+            public float Age;
+            public float Size;
+            public float Alpha;
+            public float Spin;
         }
     }
 }

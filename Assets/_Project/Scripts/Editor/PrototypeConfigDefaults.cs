@@ -56,6 +56,21 @@ namespace ResortEmpire.Editor
                 gainPerRating = new[] { 0, 0, 50, 100, 150, 200 },
             };
 
+            // VIP guests: now and then a VIP group asks to visit between two waves, as a bonus wave. Higher demands (every
+            // need on the island), stricter rating, higher reward. Not in the Build doc numbers yet: placeholders, TUNING.
+            config.vip = new VipSettings
+            {
+                enabled = true,
+                firstWave = 2,
+                wavesBetween = 2,
+                chance = 0.3f,
+                groupSize = 4,
+                waveTimer = 20f,
+                patienceGrace = 4f,
+                patienceFloorAfter = 15f,
+                resortValueGainPerRating = new[] { 0, 0, 100, 200, 300, 400 },
+            };
+
             // Wave Complete breakdown (UI doc S4, AC6). Not in the Build doc: placeholders, TUNING.
             config.breakdown = new WaveBreakdownSettings
             {

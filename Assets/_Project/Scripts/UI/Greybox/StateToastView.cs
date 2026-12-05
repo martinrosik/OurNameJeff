@@ -30,6 +30,7 @@ namespace ResortEmpire.UI
         private readonly TextMeshProUGUI _quote;
         private readonly Dictionary<NeedId, NeedState> _lastStates = new Dictionary<NeedId, NeedState>();
         private ResortGame _game;
+        private WaveSimulation _vipAnnounced;
         private float _age = float.MaxValue;
 
         public StateToastView(RectTransform islandArea)
@@ -77,6 +78,14 @@ namespace ResortEmpire.UI
                 {
                     Show(GameText.CatchingUp(game, building.Id), string.Empty, GreyboxPalette.WorkerOn);
                 }
+            }
+
+            // VIP guests: once per VIP visit, as the group steps off the boat.
+            WaveSimulation wave = game.CurrentWave;
+            if (game.Phase == GamePhase.WaveActive && wave != null && wave.IsVip && wave != _vipAnnounced)
+            {
+                _vipAnnounced = wave;
+                Show(GameText.VipArrivingTitle, GameText.VipArrivingDetail, GreyboxPalette.StarEarnedOutline);
             }
 
             if (!IsVisible) return;
