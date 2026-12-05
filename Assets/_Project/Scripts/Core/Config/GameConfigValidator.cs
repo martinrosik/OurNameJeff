@@ -41,6 +41,7 @@ namespace ResortEmpire.Core
 
             ValidateSatisfaction(config.satisfaction, errors);
             ValidateResortValue(config.resortValue, errors);
+            ValidateEnergy(config.energy, errors);
             ValidateVip(config, errors);
             if (config.breakdown == null) errors.Add("Wave Complete breakdown settings are missing.");
             ValidateNeeds(config, errors);
@@ -119,6 +120,37 @@ namespace ResortEmpire.Core
             }
         }
 
+        private static void ValidateEnergy(EnergySettings energy, List<string> errors)
+        {
+            if (energy == null)
+            {
+                errors.Add("Energy settings are missing.");
+                return;
+            }
+
+            if (energy.startingEnergy < 0) errors.Add($"Energy: startingEnergy must be 0 or more (is {energy.startingEnergy}).");
+            if (energy.speedUpCost < 1) errors.Add($"Energy: speedUpCost must be at least 1 (is {energy.speedUpCost}).");
+            if (energy.speedUpReduction <= 0f || energy.speedUpReduction > 0.9f) errors.Add($"Energy: speedUpReduction must be above 0 and at most 0.9 (is {energy.speedUpReduction}).");
+            if (energy.speedUpDuration <= 0f) errors.Add($"Energy: speedUpDuration must be above 0 s (is {energy.speedUpDuration}).");
+            ValidateEnergyTable("Energy: gainPerRating", energy.gainPerRating, errors);
+        }
+
+        /// <summary>A 6-value Energy reward table (1–5 stars, Perfect): never negative, never less for a better rating.</summary>
+        private static void ValidateEnergyTable(string name, int[] gains, List<string> errors)
+        {
+            if (gains == null || gains.Length != 6)
+            {
+                errors.Add($"{name} needs 6 values: 1, 2, 3, 4, 5 stars and Perfect.");
+                return;
+            }
+
+            for (int i = 0; i < gains.Length; i++)
+            {
+                if (gains[i] < 0) errors.Add($"{name} value {i + 1} ({gains[i]}) must be 0 or more.");
+                if (i > 0 && gains[i] < gains[i - 1]) errors.Add($"{name} must not drop with a better rating: value {i + 1} ({gains[i]}) is below value {i} ({gains[i - 1]}).");
+            }
+        }
+
         private static void ValidateVip(GameConfig config, List<string> errors)
         {
             VipSettings vip = config.vip;
@@ -140,6 +172,7 @@ namespace ResortEmpire.Core
                 errors.Add("VIP: a VIP must be judged at least as strictly as an ordinary guest (patienceGrace and patienceFloorAfter no longer than the ordinary ones).");
             }
 
+            ValidateEnergyTable("VIP: energyGainPerRating", vip.energyGainPerRating, errors);
 
             int[] gains = vip.resortValueGainPerRating;
             if (gains == null || gains.Length != 6)

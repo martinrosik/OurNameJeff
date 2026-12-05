@@ -14,6 +14,7 @@ namespace ResortEmpire.UI
     /// OUR-37: the Wave Needs Panel (<see cref="NeedsPanelView"/>) uses the side area to the right during the wave.
     /// OUR-38 / OUR-39: building state changes show a short message over the island (<see cref="StateToastView"/>).
     /// OUR-40: <see cref="WaveCompleteView"/> tells the player the wave is over.
+    /// Energy: <see cref="SpeedUpView"/> offers Speed Up over an overloaded building; the top bar shows the Energy.
     /// VIP guests: <see cref="VipOfferView"/> lets the player accept or decline a VIP before the wave.
     /// Settings: a gear in the top-right corner opens <see cref="SettingsView"/> (sound, PLAY TUTORIAL AGAIN).
     /// Tutorial: in the Tutorial scene, TutorialController hides the gear, draws its bubbles on a canvas of its own over
@@ -46,6 +47,7 @@ namespace ResortEmpire.UI
         private WorkerAllocationView _workers;
         private StateToastView _stateToast;
         private SuddenRushPromptView _suddenRush;
+        private SpeedUpView _speedUp;
         private WaveCompleteView _waveComplete;
         private VipOfferView _vipOffer;
         private IslandView _island;
@@ -56,6 +58,7 @@ namespace ResortEmpire.UI
         internal WorkerAllocationView Workers => _workers;
         internal StateToastView StateToast => _stateToast;
         internal SuddenRushPromptView SuddenRush => _suddenRush;
+        internal SpeedUpView SpeedUps => _speedUp;
         internal WaveCompleteView WaveComplete => _waveComplete;
         internal VipOfferView VipOffer => _vipOffer;
         internal ResortGame Game => _game;
@@ -137,6 +140,7 @@ namespace ResortEmpire.UI
             // and satisfaction from the guests that walked out.
             _needs.Refresh(_game, _island != null ? _island.Guests : null);
             _suddenRush.Refresh(_game);
+            _speedUp.Refresh(_game, _island);
             _stateToast.Refresh(_game);
             _workers.Refresh(_game);
             _waveComplete.Refresh(_game);
@@ -154,6 +158,9 @@ namespace ResortEmpire.UI
 
             _workers.Open(_game, building);
         }
+
+        /// <summary>Energy: SPEED UP pressed over an overloaded building.</summary>
+        internal void SpeedUp(BuildingId building) => _game.SpeedUp(building);
 
         /// <summary>OUR-27: Welcome Guests pressed.</summary>
         internal void StartWave()
@@ -227,6 +234,7 @@ namespace ResortEmpire.UI
             _hud = new HudView(this, safe, SideArea, IslandArea);
             _needs = new NeedsPanelView(this, SideArea);
             _suddenRush = new SuddenRushPromptView(this, SideArea); // over the needs panel
+            _speedUp = new SpeedUpView(this, IslandArea); // Energy: Speed Up over an overloaded building
             _stateToast = new StateToastView(IslandArea); // OUR-38 / OUR-39
             _settings = new SettingsView(this, safe, settingsIcon); // its menu moves to the front when it opens
             _workers = new WorkerAllocationView(this, safe); // last, so it draws over the HUD

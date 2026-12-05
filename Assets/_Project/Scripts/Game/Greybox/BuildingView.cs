@@ -95,6 +95,18 @@ namespace ResortEmpire.Game
             return bounds;
         }
 
+        /// <summary>
+        /// The world y of the top of the building with its name label (the label sits above the art). Energy: SPEED UP
+        /// hangs above it, so it never covers the name.
+        /// </summary>
+        public float GetTopWithLabel()
+        {
+            float top = GetBounds().max.y;
+            if (nameLabel != null && nameLabel.TryGetComponent(out Renderer label) && label.enabled) top = Mathf.Max(top, label.bounds.max.y);
+            if (statusBacking != null && statusBacking.enabled) top = Mathf.Max(top, statusBacking.bounds.max.y);
+            return top;
+        }
+
         /// <summary>OUR-45: whether a world point is on the building (its art or patio plate), for taps.</summary>
         public bool Contains(Vector2 worldPoint)
         {
