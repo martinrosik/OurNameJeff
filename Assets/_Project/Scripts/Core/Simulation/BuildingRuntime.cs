@@ -25,6 +25,12 @@ namespace ResortEmpire.Core
         /// </summary>
         public bool HasWorker { get; internal set; }
 
+        /// <summary>Managers: a Manager works here (hired with <see cref="ResortGame.HireManager"/>); the building serves faster.</summary>
+        public bool HasManager { get; internal set; }
+
+        /// <summary>Managers: the title of this building's Manager ("Chef"), or empty when it has none to offer.</summary>
+        public string ManagerTitle => Definition.managerTitle ?? string.Empty;
+
         /// <summary>Capacity: guests served at the same time (OUR-50 shows it as seat squares).</summary>
         public int Seats => Definition.GetLevel(Level).seats;
     }
