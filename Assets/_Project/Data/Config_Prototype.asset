@@ -80,6 +80,7 @@ MonoBehaviour:
     displayName: Reception
     need: 0
     staffedAtStart: 1
+    unlockAfterWave: 0
     levels:
     - seats: 3
     - seats: 5
@@ -88,6 +89,7 @@ MonoBehaviour:
     displayName: Restaurant
     need: 2
     staffedAtStart: 0
+    unlockAfterWave: 0
     levels:
     - seats: 3
     - seats: 5
@@ -96,6 +98,25 @@ MonoBehaviour:
     displayName: Beach Bar
     need: 1
     staffedAtStart: 1
+    unlockAfterWave: 0
+    levels:
+    - seats: 3
+    - seats: 5
+    - seats: 7
+  - building: 3
+    displayName: Pool
+    need: 3
+    staffedAtStart: 0
+    unlockAfterWave: 3
+    levels:
+    - seats: 3
+    - seats: 5
+    - seats: 7
+  - building: 4
+    displayName: Bungalows
+    need: 4
+    staffedAtStart: 0
+    unlockAfterWave: 6
     levels:
     - seats: 3
     - seats: 5

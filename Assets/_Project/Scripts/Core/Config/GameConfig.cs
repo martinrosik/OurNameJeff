@@ -31,7 +31,7 @@ namespace ResortEmpire.Core
         [Tooltip("One entry per need.")]
         public List<NeedDefinition> needs = new List<NeedDefinition>();
 
-        [Tooltip("Buildings on the island at the start. Each serves exactly one need.")]
+        [Tooltip("Every building of the island, also the ones unlocked later (unlockAfterWave above 0). Each serves exactly one need.")]
         public List<BuildingDefinition> buildings = new List<BuildingDefinition>();
 
         [Tooltip("Scripted waves in order (prototype: 8).")]

@@ -39,6 +39,14 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
   never a gate). Numbers in `EnergySettings` (config `energy`) and `VipSettings.energyGainPerRating`; UI in
   `SpeedUpView` and `SuddenRushPromptView`. `EnergyTests` checks HR2: an active player without Energy reaches 5★ in
   every wave once the buildings are upgraded, and in waves 1–5 at level 1.
+- **Area unlock (S9)**: the Pool (Relax) after wave 3 and the Bungalows (Ocean View) after wave 6 (`unlockAfterWave`
+  in the config's buildings; 0 = on the island from the start). Right after that wave a card offers it before the next
+  one (`ResortGame.UnlockOffer`, `AreaUnlockView`): "Adds: Relax demand · Includes: 1 Worker · Cost: Free" with UNLOCK /
+  LATER. Unlocking adds the building with **one new Worker** on it, so there is still one Worker fewer than buildings,
+  and its need joins the next waves. LATER (or Welcome Guests without an answer) leaves a grey construction site on the
+  island; a tap on it offers the unlock again. Between waves only (WR6). An area that isn't unlocked never spawns its
+  need (WR9). **Free for now**: the Coins cost (Build doc 1,200 / 2,500) comes with Coins, in `CheckUnlock` and the
+  card's cost line. The Upgrade phase stays unused, so tests that play many waves are not stopped by the offer.
 - **Settings**: a gear in the top-right corner with Sound ON/OFF and PLAY TUTORIAL AGAIN (see [Greybox](#greybox))
 
 **When working on a ticket, read its guide in [tasks/](tasks/README.md) first.** It holds the Build-doc rules,

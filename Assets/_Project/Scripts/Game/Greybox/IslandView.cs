@@ -45,6 +45,7 @@ namespace ResortEmpire.Game
 
             foreach (BuildingView view in _buildings)
             {
+                if (view == null) continue; // removed from the scene
                 BuildingRuntime building = game.GetBuilding(view.Building);
                 if (guests != null && building != null)
                 {
@@ -73,7 +74,7 @@ namespace ResortEmpire.Game
         {
             foreach (BuildingView view in _buildings)
             {
-                if (view.Contains(worldPoint)) return view;
+                if (view != null && view.Contains(worldPoint)) return view;
             }
 
             return null;
@@ -83,7 +84,7 @@ namespace ResortEmpire.Game
         {
             foreach (BuildingView view in _buildings)
             {
-                if (view.Building == building) return view;
+                if (view != null && view.Building == building) return view;
             }
 
             return null;

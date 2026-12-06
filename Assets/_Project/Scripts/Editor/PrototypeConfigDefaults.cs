@@ -102,15 +102,18 @@ namespace ResortEmpire.Editor
             };
 
             // OUR-31: the island starts with 3 buildings and 2 Workers. The Restaurant starts empty
-            // (wave 1 has the least Food). Pool and Bungalows are unlocked in a later sprint.
+            // (wave 1 has the least Food). Area unlocks (S9, Build doc §4.8): Pool after wave 3, Bungalows after wave 6,
+            // each with its own Worker. Free for now; the Coins cost (1,200 / 2,500) comes with Coins.
             config.buildings = new List<BuildingDefinition>
             {
                 Building(BuildingId.Reception, "Reception", NeedId.Rooms, staffed: true),
                 Building(BuildingId.Restaurant, "Restaurant", NeedId.Food, staffed: false),
                 Building(BuildingId.BeachBar, "Beach Bar", NeedId.Drinks, staffed: true),
+                Building(BuildingId.Pool, "Pool", NeedId.Relax, staffed: false, unlockAfterWave: 3),
+                Building(BuildingId.Bungalows, "Bungalows", NeedId.OceanView, staffed: false, unlockAfterWave: 6),
             };
 
-            // OUR-33 shows these before each wave. Relax and Ocean View are skipped until their buildings exist.
+            // OUR-33 shows these before each wave. Relax and Ocean View are skipped until their buildings are unlocked (WR9).
             config.waves = new List<WaveDefinition>
             {
                 Wave(12, 8, 8, 6, 0, 0, "No bottleneck; the player learns to read the panel."),
@@ -130,13 +133,14 @@ namespace ResortEmpire.Editor
             new NeedDefinition { need = id, displayName = name };
 
         // OUR-50: capacity per level, seats 3 → 5 → 7 (upgrades come in a later sprint).
-        private static BuildingDefinition Building(BuildingId id, string name, NeedId need, bool staffed) =>
+        private static BuildingDefinition Building(BuildingId id, string name, NeedId need, bool staffed, int unlockAfterWave = 0) =>
             new BuildingDefinition
             {
                 building = id,
                 displayName = name,
                 need = need,
                 staffedAtStart = staffed,
+                unlockAfterWave = unlockAfterWave,
                 levels = new List<BuildingLevel>
                 {
                     new BuildingLevel { seats = 3 },

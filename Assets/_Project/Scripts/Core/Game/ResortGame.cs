@@ -36,11 +36,10 @@ namespace ResortEmpire.Core
             _random = random;
 
             _buildings = new BuildingRuntime[BuildingCount];
+            // Area unlocks (S9): a building with unlockAfterWave isn't on the island until the player unlocks it.
             foreach (BuildingDefinition definition in config.buildings)
             {
-                var building = new BuildingRuntime(definition);
-                _buildings[(int)definition.building] = building;
-                _buildingList.Add(building);
+                if (definition.IsOnIslandAtStart) AddBuilding(definition, hasWorker: definition.staffedAtStart);
             }
 
             ResortValue = Math.Max(0, config.resortValue?.startingValue ?? 0);
@@ -265,7 +264,112 @@ namespace ResortEmpire.Core
         /// <summary>OUR-35: the result of the last finished wave (null before the first one).</summary>
         public WaveResult LastWaveResult { get; private set; }
 
+        /// <summary>A building on the island, or null while it isn't there (not in the config, or not unlocked yet).</summary>
         public BuildingRuntime GetBuilding(BuildingId id) => _buildings[(int)id];
+
+        /// <summary>The building on the island that serves <paramref name="need"/>, or null when there is none (yet).</summary>
+        public BuildingRuntime GetBuildingForNeed(NeedId need) =>
+            Config.GetBuildingForNeed(need) is BuildingDefinition definition ? GetBuilding(definition.building) : null;
+
+        /// <summary>Whether the building stands on the island now.</summary>
+        public bool IsOnIsland(BuildingId id) => GetBuilding(id) != null;
+
+        /// <summary>Area unlock (S9): a building was unlocked and stands on the island now, with its own new Worker.</summary>
+        public event Action<BuildingId> BuildingUnlocked;
+
+        private BuildingDefinition _unlockOffer;
+
+        /// <summary>
+        /// Area unlock (S9, Build doc §4.8): the building offered right after the wave that reaches its
+        /// <see cref="BuildingDefinition.unlockAfterWave"/> (Pool after wave 3, Bungalows after wave 6), until the player
+        /// answers; null otherwise. Like the VIP offer it waits in AWAITING_WAVE, before the next wave. The player unlocks it
+        /// (<see cref="UnlockBuilding"/>) or leaves it for later (<see cref="SkipUnlock"/>); starting the wave without an
+        /// answer counts as later. A building left for later isn't offered again: its construction site is.
+        /// </summary>
+        public BuildingDefinition UnlockOffer =>
+            Phase == GamePhase.AwaitingWave && _unlockOffer != null && !IsOnIsland(_unlockOffer.building) ? _unlockOffer : null;
+
+        /// <summary>Area unlock (S9): a building is offered now (<see cref="UnlockOffer"/>).</summary>
+        public bool IsUnlockOffered => UnlockOffer != null;
+
+        private void OfferUnlockForNextWave()
+        {
+            _unlockOffer = null;
+            foreach (BuildingDefinition definition in Config.buildings)
+            {
+                if (definition != null && !definition.IsOnIslandAtStart && definition.unlockAfterWave == CompletedWaves && !IsOnIsland(definition.building))
+                {
+                    _unlockOffer = definition;
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Area unlock: the building's wave is complete but it isn't unlocked yet (the island shows a construction site),
+        /// whatever the phase.
+        /// </summary>
+        public bool IsUnlockReached(BuildingId building)
+        {
+            UnlockResult check = CheckUnlock(Config.GetBuilding(building));
+            return check == UnlockResult.Unlocked || check == UnlockResult.NotAllowedNow;
+        }
+
+        /// <summary>Area unlock: whether <see cref="UnlockBuilding"/> would work on this building right now.</summary>
+        public bool CanUnlock(BuildingId building) => CheckUnlock(Config.GetBuilding(building)) == UnlockResult.Unlocked;
+
+        /// <summary>
+        /// Area unlock (S9, Build doc §4.8): the building joins the island with <b>one new Worker</b> on it, so the player
+        /// never waits for a second purchase. Its need spawns from the next wave on (until then it never does, WR9).
+        /// Between waves only (AWAITING_WAVE, WR6): from the offer after Wave Complete, or from a construction site tap.
+        /// Free for now: the Coins cost comes once Coins exist.
+        /// </summary>
+        public UnlockResult UnlockBuilding(BuildingId building)
+        {
+            BuildingDefinition definition = Config.GetBuilding(building);
+            UnlockResult check = CheckUnlock(definition);
+            if (check != UnlockResult.Unlocked) return check;
+
+            AddBuilding(definition, hasWorker: true);
+            if (_unlockOffer == definition) _unlockOffer = null;
+            BuildingUnlocked?.Invoke(building);
+            return UnlockResult.Unlocked;
+        }
+
+        /// <summary>
+        /// Area unlock: the player leaves the offered building for later. It stays a construction site on the island, and
+        /// a tap on it offers the unlock again. Its need doesn't spawn until then (WR9).
+        /// </summary>
+        public bool SkipUnlock()
+        {
+            if (!IsUnlockOffered) return false;
+            _unlockOffer = null;
+            return true;
+        }
+
+        private UnlockResult CheckUnlock(BuildingDefinition definition)
+        {
+            if (definition == null || definition.IsOnIslandAtStart) return UnlockResult.NotUnlockable;
+            if (IsOnIsland(definition.building)) return UnlockResult.AlreadyOnIsland;
+            if (CompletedWaves < definition.unlockAfterWave) return UnlockResult.NotReachedYet;
+            if (Phase != GamePhase.AwaitingWave || !HasNextWave) return UnlockResult.NotAllowedNow; // between waves only (WR6)
+            return UnlockResult.Unlocked;
+        }
+
+        private void AddBuilding(BuildingDefinition definition, bool hasWorker)
+        {
+            var building = new BuildingRuntime(definition) { HasWorker = hasWorker };
+            _buildings[(int)definition.building] = building;
+
+            // Keep config order, so the panels list the needs the same way before and after an unlock.
+            int index = 0;
+            while (index < _buildingList.Count && Config.buildings.IndexOf(_buildingList[index].Definition) < Config.buildings.IndexOf(definition))
+            {
+                index++;
+            }
+
+            _buildingList.Insert(index, building);
+        }
 
         /// <summary>
         /// Guests currently being served at a building (fills OUR-50's seat squares).
@@ -299,8 +403,11 @@ namespace ResortEmpire.Core
         /// </summary>
         public NeedState GetNeedState(NeedId need)
         {
-            if (Config.GetBuildingForNeed(need) == null) return NeedState.Locked;
-            return CurrentWave != null ? CurrentWave.GetState(need) : NeedState.Ok;
+            if (GetBuildingForNeed(need) == null) return NeedState.Locked;
+            NeedState state = CurrentWave != null ? CurrentWave.GetState(need) : NeedState.Ok;
+
+            // Area unlock: unlocked after the last wave, so that wave never had it; it's on the island now.
+            return state == NeedState.Locked ? NeedState.Ok : state;
         }
 
         /// <summary>OUR-38 / OUR-39: state of a building (the state of the need it serves).</summary>
@@ -313,9 +420,13 @@ namespace ResortEmpire.Core
         /// <summary>OUR-33: "Next wave: Rooms 8 · Drinks 8 · Food 6" before Start Wave. Null after the last wave.</summary>
         public WaveForecast GetNextWaveForecast() => HasNextWave ? GetForecast(CompletedWaves) : null;
 
-        /// <summary>Demand for a wave, limited to needs that have a building on the island.</summary>
+        /// <summary>
+        /// Demand for a wave, limited to needs that have a building on the island now (WR9): an area unlock adds its
+        /// need to the next waves.
+        /// </summary>
         /// <remarks>Always bigger than the wave before it (<see cref="WaveProgression"/>).</remarks>
-        public WaveForecast GetForecast(int waveIndex) => WaveProgression.GetForecast(Config, waveIndex);
+        public WaveForecast GetForecast(int waveIndex) =>
+            WaveProgression.GetForecast(Config, waveIndex, need => GetBuildingForNeed(need) != null);
 
         /// <summary>
         /// OUR-45: Workers can be moved before the wave (AWAITING_WAVE), while the boat comes in and during the wave,
@@ -364,12 +475,13 @@ namespace ResortEmpire.Core
             int vipGroup = HasVipsNextWave ? VipGroupSize : 0;
             _vipOffered = false;
             VipAccepted = null;
+            _unlockOffer = null; // Area unlock: starting without an answer leaves it for later (its construction site stays)
 
             WaveTime = 0;
             CurrentWave = new WaveSimulation(
                 GetForecast(CompletedWaves),
                 Config.wave.waveTimer,
-                need => Config.GetBuildingForNeed(need) is BuildingDefinition b ? GetBuilding(b.building).Seats : 0,
+                need => GetBuildingForNeed(need)?.Seats ?? 0,
                 GetServiceSpeed,
                 Config.wave,
                 HasSuddenRush(CompletedWaves) ? (Func<NeedId?>)PickRushNeed : null,
@@ -381,7 +493,7 @@ namespace ResortEmpire.Core
             CurrentWave.SuddenRushStarted += rush => SuddenRushStarted?.Invoke(rush);
             CurrentWave.SpeedUpEnded += need =>
             {
-                if (Config.GetBuildingForNeed(need) is BuildingDefinition b) SpeedUpEnded?.Invoke(b.building);
+                if (GetBuildingForNeed(need) is BuildingRuntime b) SpeedUpEnded?.Invoke(b.Id);
             };
             _incomingRemaining = Config.wave.incomingDuration;
             SetPhase(_incomingRemaining > 0 ? GamePhase.WaveIncoming : GamePhase.WaveActive);
@@ -480,13 +592,15 @@ namespace ResortEmpire.Core
 
         /// <summary>
         /// OUR-40: the player pressed Continue on Wave Complete. WAVE_COMPLETE → AWAITING_WAVE, with the next wave's
-        /// forecast. UPGRADE goes in between once upgrades exist (later sprint).
+        /// forecast. UPGRADE goes in between once upgrades exist (later sprint). Area unlock (S9): a building whose wave
+        /// this was is offered before the next wave (<see cref="UnlockOffer"/>).
         /// </summary>
         public bool ContinueAfterWave()
         {
             if (Phase != GamePhase.WaveComplete) return false;
 
             OfferVipForNextWave();
+            if (HasNextWave) OfferUnlockForNextWave();
             SetPhase(GamePhase.AwaitingWave);
             return true;
         }
@@ -569,8 +683,7 @@ namespace ResortEmpire.Core
         /// </summary>
         private double GetServiceSpeed(NeedId need)
         {
-            BuildingDefinition definition = Config.GetBuildingForNeed(need);
-            BuildingRuntime runtime = definition != null ? GetBuilding(definition.building) : null;
+            BuildingRuntime runtime = GetBuildingForNeed(need);
             return runtime == null ? 0 : 1.0 / Config.wave.GetServiceSeconds(runtime.HasWorker);
         }
 

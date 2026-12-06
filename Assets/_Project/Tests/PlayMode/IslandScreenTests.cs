@@ -87,7 +87,10 @@ namespace ResortEmpire.Tests
             Assert.IsNotNull(_island.GetView(BuildingId.Reception));
             Assert.IsNotNull(_island.GetView(BuildingId.Restaurant));
             Assert.IsNotNull(_island.GetView(BuildingId.BeachBar));
-            Assert.IsNull(_island.GetView(BuildingId.Pool));
+
+            // Area unlocks (S9): their views wait hidden until wave 3 / wave 6 is complete.
+            Assert.IsFalse(_island.GetView(BuildingId.Pool).gameObject.activeSelf);
+            Assert.IsFalse(_island.GetView(BuildingId.Bungalows).gameObject.activeSelf);
         }
 
         [UnityTest]
