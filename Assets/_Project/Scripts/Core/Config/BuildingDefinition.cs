@@ -25,6 +25,9 @@ namespace ResortEmpire.Core
         [Tooltip("Area unlock (S9): 0 = on the island from the start. N = the player can unlock it once wave N is complete (Build doc §4.8: Pool after wave 3, Bungalows after wave 6). It comes with one Worker. Free for now: the Coins cost comes with Coins.")]
         [Min(0)] public int unlockAfterWave;
 
+        [Tooltip("Managers: the title of this building's Manager, English (e.g. \"Chef\"). Empty: the building never offers one.")]
+        public string managerTitle;
+
         /// <summary>Area unlock: on the island from the start (not unlocked later).</summary>
         public bool IsOnIslandAtStart => unlockAfterWave <= 0;
 

@@ -37,6 +37,10 @@ the forecast doesn't show it.
   and Bungalows 2,500 (Build doc §4.8). Whoever adds Coins: put the cost into `BuildingDefinition`, refuse the unlock
   in `ResortGame.CheckUnlock` without enough Coins (a new `UnlockResult`), spend them in `UnlockBuilding`, and show
   the cost instead of "Cost: Free" in `AreaUnlockView` (`GameText.UnlockCostFree`).
+- **Managers**: built (see docs/development.md "Managers"), but **free**. Still missing: the Coins cost (UI doc S5
+  e.g. "Hire Bartender — 800 Coins"). Add it to `ManagerSettings`, refuse in `ResortGame.CheckHireManager` without
+  enough Coins (a new `ManagerHireResult`), spend it in `HireManager`, and show it instead of "Free" in
+  `GameText.HireManagerOption`.
 
 ## Pause and save (Build doc §4.3, AC5)
 

@@ -36,6 +36,7 @@ namespace ResortEmpire.Core
             practice.wave.waveTimer = arrivalSeconds;
             practice.wave.suddenRushEnabled = false; // the practice wave teaches one problem at a time
             if (practice.vip != null) practice.vip.enabled = false; // no VIP guest in the practice wave either
+            if (practice.managers != null) practice.managers.enabled = false; // the tutorial teaches Workers only
             practice.waves = new List<WaveDefinition> { Copy(practiceWave) };
             // Area unlocks come after later waves; the practice wave plays the starting island only.
             practice.buildings = practice.buildings.FindAll(b => b != null && b.IsOnIslandAtStart);

@@ -44,6 +44,8 @@ namespace ResortEmpire.Core
             ValidateEnergy(config.energy, errors);
             ValidateVip(config, errors);
             if (config.breakdown == null) errors.Add("Wave Complete breakdown settings are missing.");
+            if (config.managers == null) errors.Add("Manager settings are missing.");
+            else if (config.managers.serviceMultiplier < 1f) errors.Add($"Managers: serviceMultiplier must be 1 or more (is {config.managers.serviceMultiplier}): a Manager never slows a building down.");
             ValidateNeeds(config, errors);
             ValidateBuildings(config, errors);
 
