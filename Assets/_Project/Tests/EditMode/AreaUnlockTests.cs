@@ -9,10 +9,12 @@ namespace ResortEmpire.Tests
     /// <summary>
     /// Area unlock (UI doc S9, Build doc §4.8): the Pool is offered after wave 3 and the Bungalows after wave 6. Each comes
     /// with one Worker and adds its need from the next wave; an area that isn't unlocked never spawns its need (WR9).
-    /// Between waves only (WR6). Free for now: the Coins cost comes with Coins.
+    /// Between waves only (WR6), for the area's cost in Coins (the prices are checked in ShopTests).
     /// </summary>
     public class AreaUnlockTests
     {
+        private const int PlentyOfCoins = 100_000;
+
         private GameConfig _config;
 
         [SetUp]
@@ -22,6 +24,7 @@ namespace ResortEmpire.Tests
             _config.wave.incomingDuration = 0f; // skip the boat so Tick(t) is wave time t
             _config.wave.suddenRushEnabled = false;
             _config.vip.enabled = false;
+            _config.coins.startingCoins = PlentyOfCoins; // these tests are about unlocking, not saving up: prices are in ShopTests
         }
 
         [TearDown]
@@ -94,11 +97,12 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
-        public void UnlockingThePoolAddsItWithItsOwnWorkerForFree()
+        public void UnlockingThePoolAddsItWithItsOwnWorkerForItsCost()
         {
             var game = new ResortGame(_config);
             PlayWaves(game, 3);
             int workersBefore = game.WorkerCount;
+            int coins = game.Coins;
             var unlocked = new List<BuildingId>();
             game.BuildingUnlocked += unlocked.Add;
 
@@ -113,6 +117,7 @@ namespace ResortEmpire.Tests
             Assert.IsFalse(game.IsUnlockOffered, "The offer closes once it's unlocked.");
             Assert.AreEqual(NeedState.Ok, game.GetNeedState(NeedId.Relax));
             Assert.AreEqual(UnlockResult.AlreadyOnIsland, game.UnlockBuilding(BuildingId.Pool));
+            Assert.AreEqual(coins - _config.GetBuilding(BuildingId.Pool).unlockCost, game.Coins, "Paid once, in Coins (1,200).");
         }
 
         [Test]

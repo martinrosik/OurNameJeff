@@ -17,7 +17,8 @@ namespace ResortEmpire.UI
     /// Every option says what the other building is doing and which building <b>will be left without a Worker</b>:
     /// the cost is shown, not just the gain (AC2b). Moving is free and instant (WR5), so a tap on an option moves the
     /// Worker at once and closes the sheet. Tapping the dimmed backdrop or Close closes it without a move.
-    /// Managers: between waves the sheet also offers "HIRE CHEF" (the building's Manager); once hired it says so.
+    /// Managers: between waves the sheet also offers "HIRE CHEF" (the building's Manager) with its price; short of Coins it
+    /// stays, greyed, with what is missing, so the player sees what they are saving for. Once hired it says so.
     /// </summary>
     internal sealed class WorkerAllocationView
     {
@@ -182,12 +183,15 @@ namespace ResortEmpire.UI
         private bool ShowManager(ResortGame game, BuildingRuntime here, int row)
         {
             ManagerSettings managers = game.Config.managers;
-            bool canHire = game.CanHireManager(here.Id);
-            bool show = managers != null && (canHire || here.HasManager);
+            ManagerHireResult check = game.CheckHireManager(here.Id);
+            bool canHire = check == ManagerHireResult.Hired;
+            bool show = managers != null && (canHire || check == ManagerHireResult.NotEnoughCoins || here.HasManager);
             ManagerButton.gameObject.SetActive(show);
             if (!show) return false;
 
-            ManagerButton.SetLabel(here.HasManager ? GameText.ManagerWorksHere(here, managers) : GameText.HireManagerOption(here, managers));
+            ManagerButton.SetLabel(here.HasManager
+                ? GameText.ManagerWorksHere(here, managers)
+                : GameText.HireManagerOption(here, managers, game.ManagerHireCost, game.Coins));
             ManagerButton.interactable = canHire;
             ((RectTransform)ManagerButton.transform).At(
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),

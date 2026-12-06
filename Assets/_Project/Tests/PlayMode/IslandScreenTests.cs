@@ -25,6 +25,7 @@ namespace ResortEmpire.Tests
         private float _savedUtilizationEmpty;
         private bool _savedSuddenRush;
         private int _savedSuddenRushWave;
+        private int _savedStartingCoins;
 
         private ResortGame Game => _controller.Game;
 
@@ -67,6 +68,7 @@ namespace ResortEmpire.Tests
             _savedSuddenRush = Game.Config.wave.suddenRushEnabled;
             _savedSuddenRushWave = Game.Config.wave.suddenRushWave;
             Game.Config.wave.suddenRushEnabled = false;
+            _savedStartingCoins = Game.Config.coins.startingCoins;
         }
 
         [TearDown]
@@ -77,6 +79,15 @@ namespace ResortEmpire.Tests
             _controller.Game.Config.wave.utilizationEmpty = _savedUtilizationEmpty;
             _controller.Game.Config.wave.suddenRushEnabled = _savedSuddenRush;
             _controller.Game.Config.wave.suddenRushWave = _savedSuddenRushWave;
+            _controller.Game.Config.coins.startingCoins = _savedStartingCoins;
+        }
+
+        /// <summary>A new game with this many Coins to spend (the config is the real asset: TearDown restores it).</summary>
+        private void NewGameWithCoins(int coins)
+        {
+            Game.Config.coins.startingCoins = coins;
+            _controller.NewGame();
+            Assert.AreEqual(coins, Game.Coins);
         }
 
         [UnityTest]
@@ -751,6 +762,7 @@ namespace ResortEmpire.Tests
                 Assert.IsTrue(_ui.StateToast.IsVisible);
                 Assert.AreEqual("! Restaurant queue growing", _ui.StateToast.Title);
                 Assert.AreEqual("\"Food takes a bit too long.\"", _ui.StateToast.Quote);
+                Assert.LessOrEqual(Corners(_ui.StateToast.Panel)[2].x, Corners(_ui.Hud.CoinsPill)[0].x, "The toast never runs under the Coins pill.");
 
                 Game.MoveWorker(BuildingId.Reception, BuildingId.Restaurant);
                 yield return null;
@@ -957,23 +969,27 @@ namespace ResortEmpire.Tests
         }
 
         [UnityTest]
-        public IEnumerator OUR53_UpgradeNowUpgradesTheBuildingForFreeUntilCoinsExist()
+        public IEnumerator OUR53_UpgradeNowUpgradesTheBuildingForItsCoins()
         {
             int savedFood = Game.Config.waves[0].food;
             Game.Config.waves[0].food = 30;
             try
             {
+                NewGameWithCoins(1000);
                 yield return FinishAWaveWithALongFoodQueue();
                 _ui.WaveComplete.ContinueButton.onClick.Invoke();
                 yield return null;
                 Assert.IsTrue(_ui.UpgradeSuggestion.IsVisible);
+                int coins = Game.Coins; // the 1,000 plus what wave 1 paid on CLAIM REWARDS
 
-                Assert.AreEqual("Cost: 500 Coins (free for now)", _ui.UpgradeSuggestion.CostText, "The Build doc price, not charged yet (OUR-19).");
+                Assert.AreEqual("Cost: 500 Coins", _ui.UpgradeSuggestion.CostText, "The Build doc price (upgrade_cost).");
+                Assert.IsTrue(_ui.UpgradeSuggestion.UpgradeNowButton.interactable);
 
                 _ui.UpgradeSuggestion.UpgradeNowButton.onClick.Invoke();
                 yield return null;
 
                 Assert.IsFalse(_ui.UpgradeSuggestion.IsVisible);
+                Assert.AreEqual(coins - 500, Game.Coins, "The same price as in the Shop.");
                 Assert.AreEqual(2, Game.GetBuilding(BuildingId.Restaurant).Level);
                 Assert.AreEqual(5, _island.GetView(BuildingId.Restaurant).ShownSeats, "The island shows the new seats at once.");
                 Assert.IsTrue(_ui.StateToast.IsVisible);
@@ -986,12 +1002,47 @@ namespace ResortEmpire.Tests
         }
 
         [UnityTest]
+        public IEnumerator OUR53_ShortOfCoinsTheSuggestionSaysWhatIsMissingAndLaterStillWorks()
+        {
+            int savedFood = Game.Config.waves[0].food;
+            int savedCost = Game.Config.GetBuilding(BuildingId.Restaurant).levels[1].upgradeCost;
+            Game.Config.waves[0].food = 30;
+            Game.Config.GetBuilding(BuildingId.Restaurant).levels[1].upgradeCost = 100_000; // more than any wave pays
+            try
+            {
+                yield return FinishAWaveWithALongFoodQueue();
+                _ui.WaveComplete.ContinueButton.onClick.Invoke();
+                yield return null;
+                Assert.IsTrue(_ui.UpgradeSuggestion.IsVisible, "Shown anyway: the player sees what they are saving for.");
+
+                Assert.AreEqual(GameText.UpgradeCost(100_000, Game.Coins), _ui.UpgradeSuggestion.CostText);
+                StringAssert.Contains("Missing: ", _ui.UpgradeSuggestion.CostText);
+                Assert.IsFalse(_ui.UpgradeSuggestion.UpgradeNowButton.interactable, "Greyed, not hidden.");
+
+                _ui.UpgradeSuggestion.UpgradeNowButton.onClick.Invoke(); // a greyed button can't be tapped; even if it were
+                yield return null;
+                Assert.AreEqual(1, Game.GetBuilding(BuildingId.Restaurant).Level, "Nothing was bought.");
+                Assert.IsTrue(_ui.UpgradeSuggestion.IsVisible, "The card stays until LATER.");
+
+                _ui.UpgradeSuggestion.LaterButton.onClick.Invoke();
+                yield return null;
+                Assert.IsFalse(_ui.UpgradeSuggestion.IsVisible);
+            }
+            finally
+            {
+                Game.Config.waves[0].food = savedFood;
+                Game.Config.GetBuilding(BuildingId.Restaurant).levels[1].upgradeCost = savedCost;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator OUR30_ABuildingAtItsLastLevelIsNotTheNextUpgrade()
         {
             int savedFood = Game.Config.waves[0].food;
             Game.Config.waves[0].food = 30;
             try
             {
+                NewGameWithCoins(1700); // both upgrades: 500 + 1,200
                 Assert.AreEqual(UpgradeResult.Upgraded, Game.UpgradeBuilding(BuildingId.Restaurant));
                 Assert.AreEqual(UpgradeResult.Upgraded, Game.UpgradeBuilding(BuildingId.Restaurant));
                 yield return FinishAWaveWithALongFoodQueue();
@@ -1006,6 +1057,33 @@ namespace ResortEmpire.Tests
             {
                 Game.Config.waves[0].food = savedFood;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator Coins_TheTopBarShowsThemAndClaimRewardsAddsWhatTheWavePaid()
+        {
+            yield return null;
+            int start = Game.Coins;
+            Assert.AreEqual(Game.Config.coins.startingCoins, start);
+            Assert.AreEqual(GameText.Coins(start), _ui.Hud.CoinsText);
+            Assert.IsTrue(_ui.Hud.CoinsPill.gameObject.activeInHierarchy, "Coins sit in the top bar, left of Energy.");
+            Assert.Less(_ui.Hud.CoinsPill.anchoredPosition.x, _ui.Hud.EnergyPill.anchoredPosition.x);
+            Assert.LessOrEqual(Corners(_ui.Hud.StatusPill)[2].x, Corners(_ui.Hud.CoinsPill)[0].x, "The status pill ends before the Coins pill.");
+
+            Game.StartWave();
+            yield return FinishStartedWave();
+
+            WaveResult result = Game.LastWaveResult;
+            int gain = Game.Config.coins.GetGain(result.UnitsServed, result.Rating);
+            Assert.Greater(gain, 0);
+            Assert.AreEqual(gain, result.CoinsGain);
+            Assert.AreEqual($"+{GameText.Coins(gain)}", _ui.WaveComplete.CoinsGainText);
+            Assert.AreEqual(GameText.Coins(start), _ui.Hud.CoinsText, "Shown on the card, added by Claim Rewards.");
+
+            _ui.WaveComplete.ContinueButton.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(GameText.Coins(start + gain), _ui.Hud.CoinsText, "Claimed.");
+            Assert.AreEqual(string.Empty, _ui.WaveComplete.CoinsGainText, "The rewards leave with the card.");
         }
 
         [UnityTest]
@@ -1024,11 +1102,11 @@ namespace ResortEmpire.Tests
             Assert.Greater(gain, 0, "Wave 1 handled with the starting Workers earns Resort Value.");
             Assert.AreEqual(gain, result.ResortValueGain);
             Assert.AreEqual($"+{GameText.ResortValue(gain)}", _ui.WaveComplete.ResortValueGainText);
-            Assert.AreEqual(GameText.ResortValue(start + gain), _ui.Hud.ResortValueText);
+            Assert.AreEqual(GameText.ResortValue(start), _ui.Hud.ResortValueText, "Shown on the card, added by Claim Rewards.");
 
             _ui.WaveComplete.ContinueButton.onClick.Invoke();
             yield return null;
-            Assert.AreEqual(GameText.ResortValue(start + gain), _ui.Hud.ResortValueText, "Continue doesn't add it again.");
+            Assert.AreEqual(GameText.ResortValue(start + gain), _ui.Hud.ResortValueText, "Claimed.");
         }
 
         [UnityTest]
@@ -1060,6 +1138,13 @@ namespace ResortEmpire.Tests
             }
         }
 
+        private static Vector3[] Corners(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return corners;
+        }
+
         [UnityTest]
         public IEnumerator ResortValue_SitsInTheTopBarLeftOfTheGear()
         {
@@ -1072,6 +1157,32 @@ namespace ResortEmpire.Tests
             ((RectTransform)_ui.Settings.GearButton.transform).GetWorldCorners(gear);
             Assert.Greater(pill[2].y, Screen.height * 0.9f, "In the top bar.");
             Assert.LessOrEqual(pill[2].x, gear[0].x, "Left of the gear, not on top of it.");
+        }
+
+        [UnityTest]
+        public IEnumerator OUR29_ClaimRewardsAddsTheWholeRewardToTheTopBarInOneTap()
+        {
+            yield return null;
+            int coins = Game.Coins, energy = Game.Energy, resortValue = Game.ResortValue;
+            Game.StartWave();
+            yield return FinishStartedWave();
+
+            Button claim = _ui.WaveComplete.ContinueButton;
+            Assert.AreEqual(GameText.ClaimRewardsLabel, claim.GetComponentInChildren<TMPro.TMP_Text>().text);
+            Assert.AreEqual("CLAIM REWARDS", GameText.ClaimRewardsLabel, "UI doc S4's main button.");
+            Assert.AreEqual(GameText.Coins(coins), _ui.Hud.CoinsText, "Nothing is added before the tap.");
+            Assert.AreEqual(GameText.Energy(energy), _ui.Hud.EnergyText);
+            Assert.AreEqual(GameText.ResortValue(resortValue), _ui.Hud.ResortValueText);
+
+            WaveResult result = Game.LastWaveResult;
+            claim.onClick.Invoke();
+            yield return null;
+
+            Assert.AreEqual(GamePhase.AwaitingWave, Game.Phase);
+            Assert.IsFalse(_ui.WaveComplete.IsVisible);
+            Assert.AreEqual(GameText.Coins(coins + result.CoinsGain), _ui.Hud.CoinsText);
+            Assert.AreEqual(GameText.Energy(energy + result.TotalEnergyGain), _ui.Hud.EnergyText);
+            Assert.AreEqual(GameText.ResortValue(resortValue + result.TotalResortValueGain), _ui.Hud.ResortValueText);
         }
 
         [UnityTest]

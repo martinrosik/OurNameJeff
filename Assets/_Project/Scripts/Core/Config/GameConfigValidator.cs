@@ -40,12 +40,14 @@ namespace ResortEmpire.Core
             }
 
             ValidateSatisfaction(config.satisfaction, errors);
+            ValidateCoins(config.coins, errors);
             ValidateResortValue(config.resortValue, errors);
             ValidateEnergy(config.energy, errors);
             ValidateVip(config, errors);
             if (config.breakdown == null) errors.Add("Wave Complete breakdown settings are missing.");
             if (config.managers == null) errors.Add("Manager settings are missing.");
             else if (config.managers.serviceMultiplier < 1f) errors.Add($"Managers: serviceMultiplier must be 1 or more (is {config.managers.serviceMultiplier}): a Manager never slows a building down.");
+            if (config.managers != null && config.managers.hireCost < 0) errors.Add($"Managers: hireCost must be 0 (free) or more (is {config.managers.hireCost}).");
             ValidateNeeds(config, errors);
             ValidateBuildings(config, errors);
 
@@ -94,6 +96,32 @@ namespace ResortEmpire.Core
             if (!(satisfaction.unitFloor < satisfaction.waveFloor && satisfaction.waveFloor < thresholds[2]))
             {
                 errors.Add($"WR1: unitFloor ({satisfaction.unitFloor} %) < waveFloor ({satisfaction.waveFloor} %) < the 3-star threshold ({thresholds[2]} %) must hold.");
+            }
+        }
+
+        private static void ValidateCoins(CoinsSettings coins, List<string> errors)
+        {
+            if (coins == null)
+            {
+                errors.Add("Coins settings are missing.");
+                return;
+            }
+
+            if (coins.startingCoins < 0) errors.Add($"Coins: startingCoins must be 0 or more (is {coins.startingCoins}).");
+            if (coins.coinsPerUnit < 1) errors.Add($"Coins: coinsPerUnit must be at least 1 (is {coins.coinsPerUnit}).");
+
+            float[] multipliers = coins.ratingMultipliers;
+            if (multipliers == null || multipliers.Length != 6)
+            {
+                errors.Add("Coins: ratingMultipliers needs 6 values: 1, 2, 3, 4, 5 stars and Perfect.");
+                return;
+            }
+
+            for (int i = 0; i < multipliers.Length; i++)
+            {
+                // The worst result is 1 star and still pays some Coins (UI doc S4): never 0.
+                if (multipliers[i] <= 0f) errors.Add($"Coins: ratingMultipliers value {i + 1} ({multipliers[i]}) must be above 0, every wave pays some Coins.");
+                if (i > 0 && multipliers[i] < multipliers[i - 1]) errors.Add($"Coins: ratingMultipliers must not drop with a better rating: value {i + 1} ({multipliers[i]}) is below value {i} ({multipliers[i - 1]}).");
             }
         }
 
@@ -239,6 +267,11 @@ namespace ResortEmpire.Core
                     if (i > 0 && b.levels[i].seats < b.levels[i - 1].seats) errors.Add($"Building {b.building}: seats must not drop at level {i + 1}.");
                     if (b.levels[i].upgradeCost < 0) errors.Add($"Building {b.building} level {i + 1}: upgradeCost must not be negative.");
                 }
+
+                // Every building starts at level 1, so nobody ever pays for it: a cost there would only mislead.
+                if (b.levels[0].upgradeCost != 0) errors.Add($"Building {b.building} level 1: upgradeCost must be 0, every building starts at level 1 (is {b.levels[0].upgradeCost}).");
+                if (b.unlockCost < 0) errors.Add($"Building {b.building}: unlockCost must be 0 (free) or more (is {b.unlockCost}).");
+                if (b.IsOnIslandAtStart && b.unlockCost != 0) errors.Add($"Building {b.building} is on the island from the start, so its unlockCost must be 0 (is {b.unlockCost}).");
 
                 if (b.unlockAfterWave < 0) errors.Add($"Building {b.building}: unlockAfterWave must be 0 (on the island from the start) or more (is {b.unlockAfterWave}).");
 

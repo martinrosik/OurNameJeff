@@ -15,13 +15,13 @@ so whoever picks them up starts from the right numbers. All numbers are TUNING a
 
 ## Coins, Energy, Resort Value (Build doc §4.6, §4.8)
 
-- Coins = units served × `coins_per_unit` 16 × multiplier (1★ 0.4 · 2★ 0.6 · 3★ 0.8 · 4★ 1.0 · 5★ 1.2 · Perfect 1.3).
-  Paid on "Claim Rewards".
+- Coins are **built** (units served × `coins_per_unit` 16 × the rating's multiplier, top bar, Wave Complete rewards
+  strip, added by CLAIM REWARDS) and **spent** between waves on seat upgrades, unlocks and Managers (OUR-20 Shop; see
+  docs/development.md).
 - Energy is **built** (top bar, Speed Up over an overloaded building, drop by rating, VIP drop; see
   docs/development.md). Still missing: earning Energy from a voluntary rewarded video, and offering it when the player
   has too little for Speed Up (the button simply doesn't show today).
 - Resort Value only ever grows (status/prestige). Its amounts aren't defined in the doc yet.
-- Coins go in the top bar of S1, left of Energy.
 
 ## Sudden rush (Build doc §4.6)
 
@@ -31,18 +31,13 @@ the forecast doesn't show it.
 
 ## Upgrades (S5) and unlocks (S9) (Build doc §4.8)
 
-- **Upgrades**: seats 3 → 5 → 7 (the level data already exists in the config), costing 500 / 1,200 Coins.
-  **Only between waves** (WR6). S5 suggests the building that was overloaded longest (AC6): the card is built
-  (OUR-51, `UpgradeSuggestionView`), with the seats before/after (OUR-52), and UPGRADE NOW raises the seats
-  (OUR-53). Still missing: paying the cost in Coins (OUR-19), see docs/development.md "OUR-53".
-- **Unlocks**: built (see docs/development.md "Area unlock"), but **free**. Still missing: the Coins cost, Pool 1,200
-  and Bungalows 2,500 (Build doc §4.8). Whoever adds Coins: put the cost into `BuildingDefinition`, refuse the unlock
-  in `ResortGame.CheckUnlock` without enough Coins (a new `UnlockResult`), spend them in `UnlockBuilding`, and show
-  the cost instead of "Cost: Free" in `AreaUnlockView` (`GameText.UnlockCostFree`).
-- **Managers**: built (see docs/development.md "Managers"), but **free**. Still missing: the Coins cost (UI doc S5
-  e.g. "Hire Bartender — 800 Coins"). Add it to `ManagerSettings`, refuse in `ResortGame.CheckHireManager` without
-  enough Coins (a new `ManagerHireResult`), spend it in `HireManager`, and show it instead of "Free" in
-  `GameText.HireManagerOption`.
+- **Upgrades, unlocks and Managers** are built and cost Coins (see docs/development.md "OUR-20 Shop", "Area unlock",
+  "Managers", "OUR-53"). Seats 3 → 5 → 7 for 500 / 1,200 Coins, only between waves (WR6), bought in the Shop or from
+  S5's suggestion after Wave Complete (OUR-51, `UpgradeSuggestionView`, with the seats before/after, OUR-52). Still
+  missing:
+  - Upgrading from a tap on the building between waves (today the Shop and the S5 card sell upgrades; the building's
+    sheet sells its Manager).
+  - Resort Value from an upgrade or unlock: the docs give no number.
 
 ## Pause and save (Build doc §4.3, AC5)
 

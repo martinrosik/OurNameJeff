@@ -17,5 +17,8 @@ namespace ResortEmpire.Core
 
         /// <summary>Not between waves: hiring happens only in AWAITING_WAVE.</summary>
         NotAllowedNow = 4,
+
+        /// <summary>Everything else is ready, but the player has fewer Coins than <see cref="ManagerSettings.hireCost"/>.</summary>
+        NotEnoughCoins = 5,
     }
 }

@@ -9,11 +9,12 @@ namespace ResortEmpire.Tests
 {
     /// <summary>
     /// OUR-53 (Build doc §4.8, UI doc S5): a building is upgraded between waves, one level at a time, and gets more seats
-    /// (3 -> 5 -> 7) from the next wave on. The costs (500 / 1,200 Coins) are in the config and shown, but free until
-    /// Coins exist (OUR-19).
+    /// (3 -> 5 -> 7) from the next wave on, for the Build doc costs (500 / 1,200 Coins). Being short of Coins is in
+    /// <see cref="ShopTests"/>.
     /// </summary>
     public class BuildingUpgradeTests
     {
+        private const int PlentyOfCoins = 100_000;
         private GameConfig _config;
 
         [SetUp]
@@ -23,6 +24,7 @@ namespace ResortEmpire.Tests
             _config.wave.incomingDuration = 0f; // skip the boat so Tick(t) is wave time t
             _config.wave.suddenRushEnabled = false;
             _config.vip.enabled = false;
+            _config.coins.startingCoins = PlentyOfCoins; // upgrades cost Coins; these tests are about the levels
         }
 
         [TearDown]
@@ -101,18 +103,21 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
-        public void TheCostsComeFromTheBuildDocAndAreShownNotCharged()
+        public void TheCostsComeFromTheBuildDocAndAreCharged()
         {
             var game = new ResortGame(_config);
             BuildingRuntime restaurant = game.GetBuilding(BuildingId.Restaurant);
 
             Assert.AreEqual(500, restaurant.NextLevelCost);
-            Assert.AreEqual("Cost: 500 Coins (free for now)", GameText.UpgradeCost(restaurant));
+            Assert.AreEqual(500, game.GetUpgradeCost(BuildingId.Restaurant));
+            Assert.AreEqual("Cost: 500 Coins", GameText.UpgradeCost(500, game.Coins));
             game.UpgradeBuilding(BuildingId.Restaurant);
+            Assert.AreEqual(PlentyOfCoins - 500, game.Coins);
             Assert.AreEqual(1200, restaurant.NextLevelCost);
-            Assert.AreEqual("Cost: 1,200 Coins (free for now)", GameText.UpgradeCost(restaurant));
+            Assert.AreEqual("Cost: 1,200 Coins \u00b7 Missing: 200 Coins", GameText.UpgradeCost(1200, 1000));
             Assert.AreEqual("Restaurant: 5 seats now!", GameText.Upgraded(game, restaurant));
             game.UpgradeBuilding(BuildingId.Restaurant);
+            Assert.AreEqual(PlentyOfCoins - 1700, game.Coins);
             Assert.AreEqual(0, restaurant.NextLevelCost, "No higher level, nothing to pay.");
         }
 

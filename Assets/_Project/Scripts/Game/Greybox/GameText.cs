@@ -181,12 +181,15 @@ namespace ResortEmpire.Game
         public static string ManagerSuffix(BuildingRuntime building) =>
             building != null && building.HasManager ? $" + {building.ManagerTitle}" : string.Empty;
 
-        // Managers (GDD §7.2, UI doc S5 "Hire Bartender — 800 Coins · Beach Bar service ×1.2"). Free until Coins exist.
+        // Managers (GDD §7.2, UI doc S5 "Hire Bartender — 800 Coins · Beach Bar service ×1.2").
         public const string ManagerBadge = "M";
 
-        /// <summary>The hire button on a building's sheet: "HIRE CHEF" over "Free · Restaurant serves 1.2x faster".</summary>
-        public static string HireManagerOption(BuildingRuntime building, ManagerSettings managers) =>
-            $"HIRE {building.ManagerTitle.ToUpperInvariant()}\n<size=75%>Free · {building.Definition.displayName} serves {Multiplier(managers.serviceMultiplier)} faster, with or without a Worker</size>";
+        /// <summary>
+        /// The hire button on a building's sheet: "HIRE CHEF" over "800 Coins · Restaurant serves 1.2x faster, ...", or
+        /// "Missing: 300 Coins · ..." when the player is short (the button is greyed then).
+        /// </summary>
+        public static string HireManagerOption(BuildingRuntime building, ManagerSettings managers, int cost, int coins) =>
+            $"HIRE {building.ManagerTitle.ToUpperInvariant()}\n<size=75%>{Price(cost, coins)} · {building.Definition.displayName} serves {Multiplier(managers.serviceMultiplier)} faster, with or without a Worker</size>";
 
         /// <summary>The sheet's line once hired: "Chef hired: Restaurant serves 1.2x faster."</summary>
         public static string ManagerWorksHere(BuildingRuntime building, ManagerSettings managers) =>
@@ -264,7 +267,9 @@ namespace ResortEmpire.Game
 
         // OUR-40: Wave Complete.
         public const string GuestsServedLabel = "Guests served";
-        public const string ContinueLabel = "CONTINUE";
+
+        // OUR-29 (UI doc S4): the card's main button adds what the wave earned and returns to the island.
+        public const string ClaimRewardsLabel = "CLAIM REWARDS";
 
         public static string WaveCompleteTitle(int waveNumber) => $"WAVE {waveNumber} COMPLETE";
 
@@ -303,6 +308,57 @@ namespace ResortEmpire.Game
             return $"{string.Join(", ", names.GetRange(0, names.Count - 1))} & {names[names.Count - 1]}";
         }
 
+        // Coins: the balance in the top bar, and what a wave paid on Wave Complete.
+        public const string CoinsLabel = "Coins";
+
+        /// <summary>"1,250" for the top bar.</summary>
+        public static string Coins(int value) => value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>"+352". Never "+0" after a wave with guests: even 1 star pays.</summary>
+        public static string CoinsGain(WaveResult result) => $"+{Coins(result.CoinsGain)}";
+
+        /// <summary>
+        /// A price for the player's balance (UI doc S5): "500 Coins" when they have enough, "Missing: 300 Coins" when they
+        /// are short, "Free" for 0.
+        /// </summary>
+        public static string Price(int cost, int coins) =>
+            cost <= 0 ? "Free" : coins >= cost ? $"{Coins(cost)} Coins" : Missing(cost - coins);
+
+        /// <summary>UI doc S5's "not affordable" state: "Missing: 400 Coins".</summary>
+        public static string Missing(int coinsShort) => $"Missing: {Coins(coinsShort)} Coins";
+
+        /// <summary>A card's price line: "Cost: 1,200 Coins", or "Cost: 1,200 Coins · Missing: 400 Coins" when short; "Cost: Free" for 0.</summary>
+        public static string CostLine(int cost, int coins) =>
+            cost <= 0 ? UnlockCostFree : coins >= cost ? $"Cost: {Coins(cost)} Coins" : $"Cost: {Coins(cost)} Coins · {Missing(cost - coins)}";
+
+        // Shop (OUR-20): spending Coins between waves on seats (UI doc S5: 3 to 5 to 7 seats, the price, "Missing: 400
+        // Coins") and on Managers (Build doc §5.3.2: one decision from one wallet).
+        public const string ShopLabel = "SHOP";
+        public const string ShopTitle = "SHOP";
+        public const string ShopNote = "Between waves: more seats, or a Manager for faster service.";
+        public const string MaxLevelLabel = "MAX LEVEL";
+
+        public static string ShopBalance(int coins) => $"You have {Coins(coins)} Coins";
+
+        /// <summary>Under a building's name in the Shop: "3 seats", or "3 seats + Chef" once its Manager works there.</summary>
+        public static string ShopSeats(BuildingRuntime building) => $"{building.Seats} seats{ManagerSuffix(building)}";
+
+        /// <summary>The Shop's upgrade button: "UPGRADE TO 5 SEATS" over "500 Coins" (or "Missing: ..."); "MAX LEVEL" at the top.</summary>
+        public static string ShopUpgrade(BuildingRuntime building, int cost, int coins) =>
+            building.HasNextLevel
+                ? $"UPGRADE TO {building.NextLevelSeats} SEATS\n<size=75%>{Price(cost, coins)}</size>"
+                : $"{MaxLevelLabel}\n<size=75%>{building.Seats} seats</size>";
+
+        /// <summary>The Shop's Manager button: "HIRE CHEF" over "800 Coins · 1.2x faster"; "CHEF HIRED" once hired.</summary>
+        public static string ShopManager(BuildingRuntime building, ManagerSettings managers, int cost, int coins)
+        {
+            string title = building.ManagerTitle.ToUpperInvariant();
+            string faster = $"{Multiplier(managers.serviceMultiplier)} faster";
+            return building.HasManager
+                ? $"{title} HIRED\n<size=75%>{faster}</size>"
+                : $"HIRE {title}\n<size=75%>{Price(cost, coins)} · {faster}</size>";
+        }
+
         // Resort Value: the status number in the top bar, and what a wave added on Wave Complete.
         public const string ResortValueLabel = "Resort Value";
 
@@ -331,12 +387,15 @@ namespace ResortEmpire.Game
             $"FASTER {Math.Max(1, (int)Math.Ceiling(secondsLeft - 1e-6))} s";
 
         // Area unlock (UI doc S9): "New Area Available: Pool · Adds: Relax demand · Includes: 1 Worker · Cost: ... · [Unlock]".
-        // Free until Coins exist; the cost line then shows the Coins (Build doc §4.8: 1,200 / 2,500).
+        // The cost line shows the Coins (Build doc §4.8: 1,200 / 2,500), and what is missing when the player is short.
         public const string UnlockBadge = "NEW AREA";
         public const string UnlockLabel = "UNLOCK";
         public const string UnlockLaterLabel = "LATER";
         public const string UnlockIncludesWorker = "Includes: 1 Worker";
         public const string UnlockCostFree = "Cost: Free";
+
+        /// <summary>S9: "Cost: 1,200 Coins", or "Cost: 1,200 Coins · Missing: 400 Coins" when short; "Cost: Free" for 0.</summary>
+        public static string UnlockCost(int cost, int coins) => CostLine(cost, coins);
         public const string UnlockLaterNote = "Later: tap the construction site on the island.";
         public const string ConstructionSiteLabel = "Tap to unlock";
 
@@ -360,7 +419,7 @@ namespace ResortEmpire.Game
             }
         }
 
-        /// <summary>Toast in the top bar once it's unlocked: "Pool is open! +1 Worker". Short, so the Energy pill doesn't cover it.</summary>
+        /// <summary>Toast in the top bar once it's unlocked: "Pool is open! +1 Worker". Short, so it fits the toast on a narrow screen too.</summary>
         public static string Unlocked(ResortGame game, BuildingId building) => $"{Building(game, building)} is open! +1 Worker";
 
         // OUR-51 (UI doc S5): the upgrade suggestion for the worst-performing building, right after Wave Complete.
@@ -373,9 +432,8 @@ namespace ResortEmpire.Game
         /// <summary>"Upgrade the Restaurant".</summary>
         public static string UpgradeSuggestionTitle(ResortGame game, BuildingId building) => $"Upgrade the {Building(game, building)}";
 
-        /// <summary>OUR-53: "Cost: 500 Coins (free for now)". The Build doc price, not charged until Coins exist (OUR-19).</summary>
-        public static string UpgradeCost(BuildingRuntime building) =>
-            $"Cost: {building.NextLevelCost.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} Coins (free for now)";
+        /// <summary>S5: "Cost: 500 Coins", or "Cost: 500 Coins · Missing: 200 Coins" when short (Build doc §4.8 upgrade_cost).</summary>
+        public static string UpgradeCost(int cost, int coins) => CostLine(cost, coins);
 
         /// <summary>OUR-53: toast in the top bar once it's upgraded, "Restaurant: 5 seats now!". Short, so the Energy pill doesn't cover it.</summary>
         public static string Upgraded(ResortGame game, BuildingRuntime building) => $"{Building(game, building.Id)}: {Seats(building.Seats)} now!";

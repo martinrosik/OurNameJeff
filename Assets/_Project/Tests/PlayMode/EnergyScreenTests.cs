@@ -212,6 +212,7 @@ namespace ResortEmpire.Tests
         public IEnumerator WaveCompleteShowsTheEnergyTheWaveEarned()
         {
             yield return null;
+            int start = Game.Energy;
             Assert.IsTrue(Game.StartWave());
             Game.Tick(Game.Config.wave.incomingDuration + Game.Config.wave.waveTimer + 120);
             yield return null;
@@ -225,7 +226,11 @@ namespace ResortEmpire.Tests
             int gain = Game.LastWaveResult.EnergyGain;
             Assert.AreEqual(Game.Config.energy.GetGain(Game.LastWaveResult.Rating), gain);
             Assert.AreEqual($"+{gain}", _ui.WaveComplete.EnergyGainText);
-            Assert.AreEqual(gain.ToString(), _ui.Hud.EnergyText, "Paid with the result.");
+            Assert.AreEqual(start.ToString(), _ui.Hud.EnergyText, "Shown on the card, added by Claim Rewards.");
+
+            _ui.WaveComplete.ContinueButton.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual((start + gain).ToString(), _ui.Hud.EnergyText, "Claimed.");
         }
     }
 }

@@ -9,8 +9,9 @@ namespace ResortEmpire.UI
     /// <summary>
     /// OUR-51 (UI doc S5 Upgrade Suggestion): a card in the middle of the dimmed screen right after Wave Complete. It
     /// suggests upgrading the worst-performing building (<see cref="ResortGame.UpgradeSuggestion"/>) and says why: how
-    /// long its queue was too long. <b>Upgrade Now</b> raises the building a level (OUR-53); <b>Later</b> closes the card.
-    /// OUR-53: the card shows the upgrade's cost, free until Coins exist (OUR-19).
+    /// long its queue was too long. <b>Upgrade Now</b> raises the building a level for its cost in Coins (OUR-53, Build
+    /// doc §4.8 upgrade_cost); <b>Later</b> closes the card. A player who is short still sees the card, with what is
+    /// missing, and UPGRADE NOW greyed: they know what they are saving for, and the Shop sells the same upgrade later.
     /// OUR-52: a before/after of the building's seats, "NOW 3 seats -> AFTER UPGRADE 5 seats", the one thing a prototype
     /// upgrade changes (UI doc S5).
     /// </summary>
@@ -100,7 +101,13 @@ namespace ResortEmpire.UI
             _seatsBefore.text = GameText.Seats(building.Seats);
             _seatsAfter.text = GameText.Seats(building.NextLevelSeats);
             _benefit.text = GameText.UpgradeSuggestionBenefit(building);
-            _cost.text = GameText.UpgradeCost(building);
+
+            // The cost, and what is missing when the player is short: then UPGRADE NOW is greyed, LATER always works.
+            bool affordable = game.CanUpgrade(building.Id);
+            string cost = GameText.UpgradeCost(game.GetUpgradeCost(building.Id), game.Coins);
+            if (_cost.text != cost) _cost.text = cost;
+            _cost.color = affordable ? UIFactory.Ink.WithAlpha(0.7f) : GreyboxPalette.Warning;
+            UpgradeNowButton.interactable = affordable;
         }
 
         private static TextMeshProUGUI Line(string name, Transform parent, float y, FontStyles style)
@@ -132,7 +139,7 @@ namespace ResortEmpire.UI
         private void PressUpgradeNow()
         {
             ResortGame game = _owner.Game;
-            if (game?.UpgradeSuggestion is BuildingRuntime building) game.UpgradeBuilding(building.Id);
+            if (game?.UpgradeSuggestion is BuildingRuntime building && game.UpgradeBuilding(building.Id) != UpgradeResult.Upgraded) return; // short of Coins: the card stays, LATER answers it
             _root.SetActive(false);
         }
 

@@ -48,6 +48,15 @@ namespace ResortEmpire.Editor
                 oceanViewSatisfactionWeight = 1.5f,
             };
 
+            // Coins: Build doc §4.8 "Príjem z vlny": units served × coins_per_unit 16 × coins_rating_mult (1★ 0.4 · 2★ 0.6 ·
+            // 3★ 0.8 · 4★ 1.0 · 5★ 1.2 · Perfect 1.3). Starting Coins aren't in the Build doc: 0.
+            config.coins = new CoinsSettings
+            {
+                startingCoins = 0,
+                coinsPerUnit = 16,
+                ratingMultipliers = new[] { 0.4f, 0.6f, 0.8f, 1.0f, 1.2f, 1.3f },
+            };
+
             // Resort Value: grows after each wave by its rating, never drops (GDD §7.6). Not in the Build doc: placeholder
             // amounts, TUNING. 1 and 2 stars add 0.
             config.resortValue = new ResortValueSettings
@@ -93,11 +102,12 @@ namespace ResortEmpire.Editor
             };
 
             // Managers (GDD §7.2, Build doc §5): one named specialist per building, manager_multiplier ×1.2 (e.g., range
-            // 1.0–1.4, TUNING). Free for now; the Build doc hires them for Coins (e.g. 800), which come with Coins.
+            // 1.0–1.4, TUNING), hired once for 800 Coins (Build doc §5.3.2, e.g.).
             config.managers = new ManagerSettings
             {
                 enabled = true,
                 serviceMultiplier = 1.2f,
+                hireCost = 800,
             };
 
             config.needs = new List<NeedDefinition>
@@ -110,15 +120,15 @@ namespace ResortEmpire.Editor
             };
 
             // OUR-31: the island starts with 3 buildings and 2 Workers. The Restaurant starts empty
-            // (wave 1 has the least Food). Area unlocks (S9, Build doc §4.8): Pool after wave 3, Bungalows after wave 6,
-            // each with its own Worker. Free for now; the Coins cost (1,200 / 2,500) comes with Coins.
+            // (wave 1 has the least Food). Area unlocks (S9, Build doc §4.8): Pool after wave 3 for 1,200 Coins, Bungalows
+            // after wave 6 for 2,500 Coins (unlock_cost, e.g.), each with its own Worker.
             config.buildings = new List<BuildingDefinition>
             {
                 Building(BuildingId.Reception, "Reception", NeedId.Rooms, "Receptionist", staffed: true),
                 Building(BuildingId.Restaurant, "Restaurant", NeedId.Food, "Chef", staffed: false),
                 Building(BuildingId.BeachBar, "Beach Bar", NeedId.Drinks, "Bartender", staffed: true),
-                Building(BuildingId.Pool, "Pool", NeedId.Relax, "Lifeguard", staffed: false, unlockAfterWave: 3),
-                Building(BuildingId.Bungalows, "Bungalows", NeedId.OceanView, "Bellhop", staffed: false, unlockAfterWave: 6),
+                Building(BuildingId.Pool, "Pool", NeedId.Relax, "Lifeguard", staffed: false, unlockAfterWave: 3, unlockCost: 1200),
+                Building(BuildingId.Bungalows, "Bungalows", NeedId.OceanView, "Bellhop", staffed: false, unlockAfterWave: 6, unlockCost: 2500),
             };
 
             // OUR-33 shows these before each wave. Relax and Ocean View are skipped until their buildings are unlocked (WR9).
@@ -140,8 +150,9 @@ namespace ResortEmpire.Editor
         private static NeedDefinition Need(NeedId id, string name) =>
             new NeedDefinition { need = id, displayName = name };
 
-        // OUR-50: capacity per level, seats 3 → 5 → 7. OUR-53: upgrade costs 500 / 1,200 Coins (Build doc §4.8).
-        private static BuildingDefinition Building(BuildingId id, string name, NeedId need, string managerTitle, bool staffed, int unlockAfterWave = 0) =>
+        // OUR-50: capacity per level, seats 3 → 5 → 7. Upgrades (Build doc §4.8 upgrade_cost, e.g.): level 2 for 500 Coins,
+        // level 3 for 1,200, bought in the Shop or from the upgrade suggestion between waves.
+        private static BuildingDefinition Building(BuildingId id, string name, NeedId need, string managerTitle, bool staffed, int unlockAfterWave = 0, int unlockCost = 0) =>
             new BuildingDefinition
             {
                 building = id,
@@ -150,6 +161,7 @@ namespace ResortEmpire.Editor
                 managerTitle = managerTitle,
                 staffedAtStart = staffed,
                 unlockAfterWave = unlockAfterWave,
+                unlockCost = unlockCost,
                 levels = new List<BuildingLevel>
                 {
                     new BuildingLevel { seats = 3 },

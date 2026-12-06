@@ -109,9 +109,10 @@ namespace ResortEmpire.Tests
         public void OUR30_NoNextUpgradeForABuildingAtItsLastLevel()
         {
             _config.waves[0].food = 30;
+            _config.coins.startingCoins = 1700; // both upgrades: 500 + 1,200
             var game = new ResortGame(_config);
-            game.UpgradeBuilding(BuildingId.Restaurant);
-            game.UpgradeBuilding(BuildingId.Restaurant);
+            Assert.AreEqual(UpgradeResult.Upgraded, game.UpgradeBuilding(BuildingId.Restaurant));
+            Assert.AreEqual(UpgradeResult.Upgraded, game.UpgradeBuilding(BuildingId.Restaurant));
             Assert.IsTrue(game.StartWave());
             for (int i = 0; i < 100_000 && game.Phase == GamePhase.WaveActive; i++) game.Tick(0.1);
             Assert.IsTrue(game.FinishResolving());

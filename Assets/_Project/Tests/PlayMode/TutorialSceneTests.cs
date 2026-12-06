@@ -88,6 +88,7 @@ namespace ResortEmpire.Tests
             Assert.IsTrue(_tutorial.View.SkipButton.gameObject.activeInHierarchy);
             Assert.IsTrue(_tutorial.View.BlocksGame, "Taps on the island wait until NEXT.");
             Assert.IsFalse(_ui.Settings.GearButton.gameObject.activeInHierarchy, "No settings gear inside the tutorial: SKIP TUTORIAL takes that corner.");
+            Assert.IsFalse(_ui.Shop.OpenButton.gameObject.activeInHierarchy, "No SHOP inside the tutorial: the practice wave spends nothing.");
         }
 
         [UnityTest]

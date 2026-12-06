@@ -19,7 +19,8 @@ namespace ResortEmpire.UI
     /// Area unlock (S9): <see cref="AreaUnlockView"/> offers a new area after Wave Complete or from a construction site tap.
     /// OUR-51 (S5): <see cref="UpgradeSuggestionView"/> suggests upgrading the worst-performing building after Wave Complete.
     /// Settings: a gear in the top-right corner opens <see cref="SettingsView"/> (sound, PLAY TUTORIAL AGAIN).
-    /// Tutorial: in the Tutorial scene, TutorialController hides the gear, draws its bubbles on a canvas of its own over
+    /// OUR-20: SHOP in the forecast panel opens <see cref="ShopView"/> (seat upgrades and Managers for Coins, between waves).
+    /// Tutorial: in the Tutorial scene, TutorialController hides the gear and the shop, draws its bubbles on a canvas of its own over
     /// this one, limits which buildings open and when Welcome Guests works, and swaps Wave Complete's Continue for
     /// START MY RESORT.
     /// UI reads game state and sends player intents; it never changes rules.
@@ -53,6 +54,7 @@ namespace ResortEmpire.UI
         private WaveCompleteView _waveComplete;
         private VipOfferView _vipOffer;
         private AreaUnlockView _areaUnlock;
+        private ShopView _shop;
         private UpgradeSuggestionView _upgradeSuggestion;
         private IslandView _island;
 
@@ -66,6 +68,7 @@ namespace ResortEmpire.UI
         internal WaveCompleteView WaveComplete => _waveComplete;
         internal VipOfferView VipOffer => _vipOffer;
         internal AreaUnlockView AreaUnlock => _areaUnlock;
+        internal ShopView Shop => _shop;
         internal UpgradeSuggestionView UpgradeSuggestion => _upgradeSuggestion;
         internal ResortGame Game => _game;
 
@@ -80,7 +83,10 @@ namespace ResortEmpire.UI
         /// <summary>Whether the settings gear shows. The Tutorial scene turns it off: SKIP TUTORIAL sits in that corner there.</summary>
         internal bool SettingsAvailable { get; set; } = true;
 
-        /// <summary>Tutorial: the label and action that replace Continue on Wave Complete (null: the normal Continue).</summary>
+        /// <summary>OUR-20: whether SHOP shows between waves. The Tutorial scene turns it off: its practice wave spends nothing.</summary>
+        internal bool ShopAvailable { get; set; } = true;
+
+        /// <summary>Tutorial: the label and action that replace Claim Rewards on Wave Complete (null: the normal Claim Rewards).</summary>
         internal string ContinueLabelOverride { get; private set; }
 
         /// <summary>
@@ -124,7 +130,7 @@ namespace ResortEmpire.UI
         private void Update()
         {
             // OUR-45: a tap (released press) on a building, not on the UI, opens its Worker allocation sheet.
-            if (_game == null || _island == null || _workers.IsOpen || _settings.IsOpen || _vipOffer.IsVisible || _areaUnlock.IsVisible || _upgradeSuggestion.IsVisible) return;
+            if (_game == null || _island == null || _workers.IsOpen || _settings.IsOpen || _shop.IsOpen || _vipOffer.IsVisible || _areaUnlock.IsVisible || _upgradeSuggestion.IsVisible) return;
             Pointer pointer = Pointer.current;
             if (pointer == null || !pointer.press.wasReleasedThisFrame) return;
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
@@ -156,6 +162,7 @@ namespace ResortEmpire.UI
             _speedUp.Refresh(_game, _island);
             _stateToast.Refresh(_game);
             _workers.Refresh(_game);
+            _shop.Refresh(_game);
             _waveComplete.Refresh(_game);
             _vipOffer.Refresh(_game);
             _areaUnlock.Refresh(_game);
@@ -183,11 +190,11 @@ namespace ResortEmpire.UI
             if (IsWaveStartAllowed) _game.StartWave();
         }
 
-        /// <summary>OUR-40: Continue pressed on Wave Complete.</summary>
-        internal void ContinueAfterWave()
+        /// <summary>OUR-29: Claim Rewards pressed on Wave Complete (the tutorial's own button, when it set one).</summary>
+        internal void ClaimRewards()
         {
             if (_continueOverride != null) _continueOverride();
-            else _game.ContinueAfterWave();
+            else _game.ClaimRewards();
         }
 
         /// <summary>Tutorial: Wave Complete's button shows <paramref name="label"/> and runs <paramref name="onContinue"/> instead.</summary>
@@ -214,6 +221,7 @@ namespace ResortEmpire.UI
         {
             _game = game;
             _workers.Close();
+            _shop.Close();
         }
 
         private void Build()
@@ -250,9 +258,10 @@ namespace ResortEmpire.UI
             _needs = new NeedsPanelView(this, SideArea);
             _suddenRush = new SuddenRushPromptView(this, SideArea); // over the needs panel
             _speedUp = new SpeedUpView(this, IslandArea); // Energy: Speed Up over an overloaded building
-            _stateToast = new StateToastView(IslandArea); // OUR-38 / OUR-39
+            _stateToast = new StateToastView(_hud); // OUR-38 / OUR-39: in the top bar, over the status pill
             _settings = new SettingsView(this, safe, settingsIcon); // its menu moves to the front when it opens
             _workers = new WorkerAllocationView(this, safe); // last, so it draws over the HUD
+            _shop = new ShopView(this, safe, _hud); // OUR-20: its card opens under the top bar, so the Coins stay readable
             _waveComplete = new WaveCompleteView(this, canvasObject.transform); // on the canvas, so the dim also covers the notch area
             _vipOffer = new VipOfferView(this, canvasObject.transform); // VIP guests: accept or decline before the wave
             _areaUnlock = new AreaUnlockView(this, canvasObject.transform); // S9: after the VIP offer, so it draws over the VIP offer it comes before

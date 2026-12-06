@@ -10,8 +10,9 @@ namespace ResortEmpire.UI
     /// Area unlock (UI doc S9): a card in the middle of the dimmed screen that offers a new area, one template for both
     /// triggers: after Wave Complete once its wave is reached (Pool after wave 3, Bungalows after wave 6), and from a tap
     /// on its construction site before the next wave. It says what the area adds, that it includes a Worker, and the cost.
-    /// <b>Unlock</b>: the building joins the island with its Worker. <b>Later</b>: it stays a construction site.
-    /// Free for now: the Coins cost replaces "Cost: Free" once Coins exist.
+    /// <b>Unlock</b>: the building joins the island with its Worker, for its cost in Coins. <b>Later</b>: it stays a
+    /// construction site. A player who is short still sees the card, with what is missing, and UNLOCK greyed: they know
+    /// what they are saving for, and the construction site keeps offering it.
     /// </summary>
     internal sealed class AreaUnlockView
     {
@@ -58,7 +59,6 @@ namespace ResortEmpire.UI
             _includes = Line("Includes", card.transform, -100f, FontStyles.Bold);
             _includes.text = GameText.UnlockIncludesWorker;
             _cost = Line("Cost", card.transform, -118f, FontStyles.Normal);
-            _cost.text = GameText.UnlockCostFree;
             TextMeshProUGUI later = Line("LaterNote", card.transform, -138f, FontStyles.Italic);
             later.text = GameText.UnlockLaterNote;
             later.color = UIFactory.Ink.WithAlpha(0.7f);
@@ -85,7 +85,7 @@ namespace ResortEmpire.UI
         /// <summary>The second trigger: a tap on a construction site, before the next wave.</summary>
         public void OpenFromConstructionSite(ResortGame game, BuildingId building)
         {
-            if (!game.CanUnlock(building)) return;
+            if (!game.CanOfferUnlock(building)) return;
             _openedFromSite = building;
             Refresh(game);
         }
@@ -93,7 +93,7 @@ namespace ResortEmpire.UI
         public void Refresh(ResortGame game)
         {
             // After Wave Complete the game offers it; before the next wave a construction site tap does too.
-            if (_openedFromSite is BuildingId site && !game.CanUnlock(site)) _openedFromSite = null;
+            if (_openedFromSite is BuildingId site && !game.CanOfferUnlock(site)) _openedFromSite = null;
             BuildingDefinition shown = game.UnlockOffer ?? (_openedFromSite is BuildingId opened ? game.Config.GetBuilding(opened) : null);
 
             ShownBuilding = shown?.building;
@@ -104,6 +104,13 @@ namespace ResortEmpire.UI
             _title.text = GameText.UnlockTitle(game, shown.building);
             _pitch.text = GameText.UnlockPitch(shown.building);
             _adds.text = GameText.UnlockAddsNeed(game, shown);
+
+            // The cost, and what is missing when the player is short: then UNLOCK is greyed, LATER always works.
+            bool affordable = game.CanUnlock(shown.building);
+            string cost = GameText.UnlockCost(game.GetUnlockCost(shown.building), game.Coins);
+            if (_cost.text != cost) _cost.text = cost;
+            _cost.color = affordable ? UIFactory.Ink : GreyboxPalette.Warning;
+            UnlockButton.interactable = affordable;
         }
 
         private static TextMeshProUGUI Line(string name, Transform parent, float y, FontStyles style)

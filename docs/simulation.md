@@ -31,8 +31,8 @@ game.GetSeatedCount(BuildingId.Restaurant)          // OUR-50 occupancy: guests 
 game.PhaseChanged += (from, to) => { };
 ```
 
-A wave runs WAVE_ACTIVE → WAVE_RESOLVING → WAVE_COMPLETE once everyone is served, and Continue returns to
-AWAITING_WAVE. `ResortGame.Tick()` has one `// OUR-xx` comment per sprint ticket that plugs into it.
+A wave runs WAVE_ACTIVE → WAVE_RESOLVING → WAVE_COMPLETE once everyone is served, and Claim Rewards
+(`ClaimRewards()`) adds what the wave earned and returns to AWAITING_WAVE. `ResortGame.Tick()` has one `// OUR-xx` comment per sprint ticket that plugs into it.
 
 ## Tuning
 
