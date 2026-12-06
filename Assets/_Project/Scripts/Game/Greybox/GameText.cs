@@ -18,6 +18,10 @@ namespace ResortEmpire.Game
         public static string Building(ResortGame game, BuildingId building) =>
             game.Config.GetBuilding(building)?.displayName ?? building.ToString();
 
+        /// <summary>The name of the building that serves <paramref name="need"/>, or the need's name when no building does.</summary>
+        private static string BuildingForNeed(ResortGame game, NeedId need) =>
+            game.Config.GetBuildingForNeed(need) is BuildingDefinition building ? Building(game, building.building) : Need(game, need);
+
         /// <summary>OUR-38: "! Beach Bar queue growing".</summary>
         public static string QueueGrowing(ResortGame game, BuildingId building) => $"! {Building(game, building)} queue growing";
 
@@ -71,10 +75,8 @@ namespace ResortEmpire.Game
                 default: lines = UnhappyComments; break;
             }
 
-            BuildingDefinition building = game.Config.GetBuildingForNeed(need);
-            string place = building != null ? Building(game, building.building) : Need(game, need);
             string line = lines[(number % lines.Length + lines.Length) % lines.Length];
-            return $"\"{string.Format(line, place)}\"";
+            return $"\"{string.Format(line, BuildingForNeed(game, need))}\"";
         }
 
         /// <summary>Sudden rush (Build doc §4.6): "Sudden rush at Beach Bar!".</summary>
@@ -288,6 +290,9 @@ namespace ResortEmpire.Game
 
         /// <summary>"Food capacity needs improvement".</summary>
         public static string NeedsCapacity(ResortGame game, IReadOnlyList<NeedId> needs) => $"{JoinNeeds(game, needs)} capacity needs improvement";
+
+        /// <summary>OUR-30: the motivation for the next upgrade, "Next upgrade: more seats at the Restaurant".</summary>
+        public static string NextUpgrade(ResortGame game, NeedId need) => $"Next upgrade: more seats at the {BuildingForNeed(game, need)}";
 
         /// <summary>"Food", "Rooms & Drinks", "Rooms, Drinks & Food".</summary>
         private static string JoinNeeds(ResortGame game, IReadOnlyList<NeedId> needs)

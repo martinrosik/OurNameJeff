@@ -11,6 +11,7 @@ namespace ResortEmpire.Tests
     /// Wave evaluation details (UI doc S4, Build doc AC6): the "What went well / Needs improvement" lines on Wave Complete.
     /// A need went great from <see cref="WaveBreakdownSettings.wentGreatSatisfaction"/> of its own satisfaction; the rest
     /// need a Worker (served without one for most of the wave) or more capacity.
+    /// OUR-30: the next upgrade goes to the need that was in BOTTLENECK longest (AC6).
     /// </summary>
     public class WaveBreakdownTests
     {
@@ -133,6 +134,43 @@ namespace ResortEmpire.Tests
             CollectionAssert.IsEmpty(result.Breakdown.WentGreat);
             CollectionAssert.IsEmpty(result.Breakdown.NeedsWorker);
             CollectionAssert.IsEmpty(result.Breakdown.NeedsCapacity);
+            Assert.IsNull(result.Breakdown.UpgradeNeed);
+        }
+
+        [Test]
+        public void OUR30_TheNextUpgradeGoesToTheNeedThatWasInBottleneck()
+        {
+            _config.waves[0].food = 20; // a big Food demand on the empty Restaurant
+
+            ResortGame game = PlayWave1Untouched();
+
+            Assert.Greater(game.CurrentWave.GetBottleneckSeconds(NeedId.Food), 0);
+            Assert.AreEqual(NeedId.Food, game.LastWaveResult.Breakdown.UpgradeNeed);
+        }
+
+        [Test]
+        public void OUR30_NoNextUpgradeWhenNoNeedWasInBottleneck()
+        {
+            ResortGame game = PlayWave1Untouched();
+
+            foreach (NeedId need in game.CurrentWave.Needs) Assert.AreEqual(0, game.CurrentWave.GetBottleneckSeconds(need), 1e-6, $"{need}");
+            Assert.IsNull(game.LastWaveResult.Breakdown.UpgradeNeed, "Food needs a Worker, not seats: its queue never grew past the threshold.");
+        }
+
+        [Test]
+        public void OUR30_TheLongestBottleneckWinsNotTheFirstNeed()
+        {
+            // Drinks come first, but Food has more guests for its single staffed seat, so its queue stays long for longer.
+            var forecast = new WaveForecast(0, 0, new List<NeedDemand> { new NeedDemand(NeedId.Drinks, 12), new NeedDemand(NeedId.Food, 24) });
+            var wave = new WaveSimulation(forecast, 30, _ => 1, _ => StaffedSpeed, _config.wave);
+            wave.AdvanceTo(1000);
+            Assert.IsTrue(wave.IsFinished);
+            Assert.Greater(wave.GetBottleneckSeconds(NeedId.Drinks), 0);
+            Assert.Greater(wave.GetBottleneckSeconds(NeedId.Food), wave.GetBottleneckSeconds(NeedId.Drinks));
+
+            WaveBreakdown breakdown = WaveBreakdown.Create(wave, 1000, _config.satisfaction, Settings);
+
+            Assert.AreEqual(NeedId.Food, breakdown.UpgradeNeed);
         }
 
         [Test]
@@ -146,6 +184,7 @@ namespace ResortEmpire.Tests
             Assert.AreEqual("Food needs a Worker", GameText.NeedsWorker(game, new[] { NeedId.Food }));
             Assert.AreEqual("Drinks & Food need Workers", GameText.NeedsWorker(game, new[] { NeedId.Drinks, NeedId.Food }));
             Assert.AreEqual("Food capacity needs improvement", GameText.NeedsCapacity(game, new[] { NeedId.Food }));
+            Assert.AreEqual("Next upgrade: more seats at the Restaurant", GameText.NextUpgrade(game, NeedId.Food));
         }
 
         [Test]
