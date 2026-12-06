@@ -377,8 +377,8 @@ namespace ResortEmpire.Game
         public static string UpgradeCost(BuildingRuntime building) =>
             $"Cost: {building.NextLevelCost.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} Coins (free for now)";
 
-        /// <summary>OUR-53: toast in the top bar once it's upgraded, "Restaurant upgraded! 5 seats".</summary>
-        public static string Upgraded(ResortGame game, BuildingRuntime building) => $"{Building(game, building.Id)} upgraded! {Seats(building.Seats)}";
+        /// <summary>OUR-53: toast in the top bar once it's upgraded, "Restaurant: 5 seats now!". Short, so the Energy pill doesn't cover it.</summary>
+        public static string Upgraded(ResortGame game, BuildingRuntime building) => $"{Building(game, building.Id)}: {Seats(building.Seats)} now!";
 
         /// <summary>OUR-52: one side of the S5 before/after, "3 seats" or "1 seat".</summary>
         public static string Seats(int seats) => seats == 1 ? "1 seat" : $"{seats} seats";

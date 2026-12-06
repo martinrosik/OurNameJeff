@@ -95,6 +95,51 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
+        public void OUR30_TheNextUpgradeIsTheSuggestedBuilding()
+        {
+            ResortGame game = PlayWave1ToWaveComplete(20);
+            Assert.AreEqual(BuildingId.Restaurant, game.UpgradeCandidate?.Id, "Wave Complete names it.");
+
+            game.ContinueAfterWave();
+
+            Assert.AreEqual(game.UpgradeCandidate, game.UpgradeSuggestion, "S5 suggests the same building.");
+        }
+
+        [Test]
+        public void OUR30_NoNextUpgradeForABuildingAtItsLastLevel()
+        {
+            _config.waves[0].food = 30;
+            var game = new ResortGame(_config);
+            game.UpgradeBuilding(BuildingId.Restaurant);
+            game.UpgradeBuilding(BuildingId.Restaurant);
+            Assert.IsTrue(game.StartWave());
+            for (int i = 0; i < 100_000 && game.Phase == GamePhase.WaveActive; i++) game.Tick(0.1);
+            Assert.IsTrue(game.FinishResolving());
+            Assert.AreEqual(NeedId.Food, game.LastWaveResult.Breakdown.UpgradeNeed, "Seven seats were still too few.");
+
+            Assert.IsNull(game.UpgradeCandidate);
+            game.ContinueAfterWave();
+            Assert.IsNull(game.UpgradeSuggestion);
+        }
+
+        [Test]
+        public void OUR30_NoNextUpgradeAfterTheLastWave()
+        {
+            _config.waves[_config.waves.Count - 1].food = 40; // the last wave ends with a long Food queue
+            var game = new ResortGame(_config);
+            while (game.HasNextWave)
+            {
+                Assert.IsTrue(game.StartWave());
+                for (int i = 0; i < 100_000 && game.Phase == GamePhase.WaveActive; i++) game.Tick(0.1);
+                Assert.IsTrue(game.FinishResolving());
+                if (game.HasNextWave) game.ContinueAfterWave();
+            }
+            Assert.IsNotNull(game.LastWaveResult.Breakdown.UpgradeNeed, "A queue was too long in the last wave.");
+
+            Assert.IsNull(game.UpgradeCandidate, "No wave left to use the seats in.");
+        }
+
+        [Test]
         public void OUR52_TheNextLevelAddsSeatsUntilTheLastLevel()
         {
             var game = new ResortGame(_config);

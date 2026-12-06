@@ -366,11 +366,21 @@ namespace ResortEmpire.Core
             return true;
         }
 
-        /// <summary>OUR-53: a building was upgraded and has more seats now.</summary>
-        public event Action<BuildingId> BuildingUpgraded;
+        /// <summary>
+        /// OUR-30, OUR-51: the building worth upgrading after the last wave: the one whose need was in BOTTLENECK longest
+        /// (<see cref="WaveBreakdown.UpgradeNeed"/>), if it can still get more seats and a wave is still to come; null
+        /// otherwise. Wave Complete names it, and after CONTINUE it is the <see cref="UpgradeSuggestion"/>.
+        /// </summary>
+        public BuildingRuntime UpgradeCandidate
+        {
+            get
+            {
+                if (!HasNextWave || !(LastWaveResult?.Breakdown.UpgradeNeed is NeedId need)) return null;
 
-        /// <summary>OUR-53: whether <see cref="UpgradeBuilding"/> would work on this building right now.</summary>
-        public bool CanUpgrade(BuildingId building) => CheckUpgrade(building) == UpgradeResult.Upgraded;
+                BuildingRuntime building = GetBuildingForNeed(need);
+                return building != null && building.HasNextLevel ? building : null;
+            }
+        }
 
         /// <summary>
         /// OUR-53 (Build doc §4.8, UI doc S5): raises the building one level, so it has more seats (3 -> 5 -> 7) from the
@@ -385,7 +395,6 @@ namespace ResortEmpire.Core
 
             GetBuilding(building).Level++;
             if (_upgradeSuggestion == building) _upgradeSuggestion = null;
-            BuildingUpgraded?.Invoke(building);
             return UpgradeResult.Upgraded;
         }
 
@@ -396,15 +405,6 @@ namespace ResortEmpire.Core
             if (!runtime.HasNextLevel) return UpgradeResult.MaxLevel;
             if (Phase != GamePhase.AwaitingWave || !HasNextWave) return UpgradeResult.NotAllowedNow; // between waves only (WR6)
             return UpgradeResult.Upgraded;
-        }
-
-        private void SuggestUpgradeForNextWave()
-        {
-            _upgradeSuggestion = null;
-            if (!(LastWaveResult?.Breakdown.UpgradeNeed is NeedId need)) return;
-
-            BuildingRuntime building = GetBuildingForNeed(need);
-            if (building != null && building.HasNextLevel) _upgradeSuggestion = building.Id;
         }
 
         /// <summary>Managers: a Manager was hired and works at this building now.</summary>
@@ -721,7 +721,7 @@ namespace ResortEmpire.Core
             if (HasNextWave)
             {
                 OfferUnlockForNextWave();
-                SuggestUpgradeForNextWave();
+                _upgradeSuggestion = UpgradeCandidate?.Id;
             }
             SetPhase(GamePhase.AwaitingWave);
             return true;

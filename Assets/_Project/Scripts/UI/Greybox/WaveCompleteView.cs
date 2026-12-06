@@ -165,7 +165,7 @@ namespace ResortEmpire.UI
             y = _wentGreatLine.Place(breakdown.WentGreat.Count > 0 ? GameText.WentGreat(game, breakdown.WentGreat) : null, y);
             y = _needsWorkerLine.Place(breakdown.NeedsWorker.Count > 0 ? GameText.NeedsWorker(game, breakdown.NeedsWorker) : null, y);
             y = _needsCapacityLine.Place(breakdown.NeedsCapacity.Count > 0 ? GameText.NeedsCapacity(game, breakdown.NeedsCapacity) : null, y);
-            y = _nextUpgradeLine.Place(breakdown.UpgradeNeed is NeedId upgradeNeed ? GameText.NextUpgrade(game, upgradeNeed) : null, y);
+            y = _nextUpgradeLine.Place(game.UpgradeCandidate is BuildingRuntime upgrade ? GameText.NextUpgrade(game, upgrade.Need) : null, y);
             _card.sizeDelta = new Vector2(CardWidth, y + ButtonArea);
         }
 

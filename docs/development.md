@@ -27,18 +27,19 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
 - **OUR-40** and the wave evaluation: Wave Complete with rating stars, Wave Satisfaction % and Guests served
 - **OUR-30**: Wave Complete breaks the result down ("What went well / Needs improvement") and ends with the motivation
   for the next upgrade, "Next upgrade: more seats at the Restaurant", for the need that was in BOTTLENECK longest
-  (Build doc AC6, `WaveBreakdown.UpgradeNeed`). No line when no need was in BOTTLENECK: then a Worker, not seats, is the fix
+  (Build doc AC6, `WaveBreakdown.UpgradeNeed`). No line when no need was in BOTTLENECK (then a Worker, not seats, is
+  the fix), when that building is at its last level, or after the last wave (`ResortGame.UpgradeCandidate`)
 - **OUR-51**: after CONTINUE on Wave Complete, the S5 card suggests upgrading that worst-performing building and says
   why ("Its Food queue was too long for 34 s of the wave", `ResortGame.UpgradeSuggestion`, `UpgradeSuggestionView`).
-  Only a building with a higher level is suggested. It waits before the next wave; **LATER** or Welcome Guests close
+  It is the same building as the Wave Complete line, so only one with a higher level is suggested. It waits before the next wave; **LATER** or Welcome Guests close
   it. Off in the tutorial (its own Continue)
 - **OUR-52**: the S5 card compares the building before and after the suggested upgrade: "NOW 3 seats -> AFTER
   UPGRADE 5 seats" (after in green) and "+2 guests served at the same time.", from the config's levels
   (`BuildingRuntime.NextLevelSeats`). Seats only: a prototype upgrade changes nothing else (UI doc S5). The arrow is
   drawn at runtime (`ResultIconArt.Arrow`): LiberationSans SDF has no arrow glyph
 - **OUR-53**: **UPGRADE NOW** on the S5 card raises the building one level (`ResortGame.UpgradeBuilding`): seats
-  3 -> 5 -> 7 from the next wave on, the island's seat squares grow at once, and a toast says "Restaurant upgraded!
-  5 seats". Between waves only (WR6), never past the config's last level. **Free for now**: the Build doc costs (500 /
+  3 -> 5 -> 7 from the next wave on, the island's seat squares grow at once, and a toast says "Restaurant: 5 seats
+  now!". Between waves only (WR6), never past the config's last level. **Free for now**: the Build doc costs (500 /
   1,200 Coins, `upgradeCost` in the config's building levels) show on the card as "Cost: 500 Coins (free for now)".
   Coins are a teammate's ticket (OUR-19): charge them in `ResortGame.CheckUpgrade` (a new `UpgradeResult`) and
   `UpgradeBuilding`, and drop "(free for now)" from `GameText.UpgradeCost`
