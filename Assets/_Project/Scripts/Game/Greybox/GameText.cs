@@ -300,6 +300,39 @@ namespace ResortEmpire.Game
         public static string SpeedUpRunning(double secondsLeft) =>
             $"FASTER {Math.Max(1, (int)Math.Ceiling(secondsLeft - 1e-6))} s";
 
+        // Area unlock (UI doc S9): "New Area Available: Pool · Adds: Relax demand · Includes: 1 Worker · Cost: ... · [Unlock]".
+        // Free until Coins exist; the cost line then shows the Coins (Build doc §4.8: 1,200 / 2,500).
+        public const string UnlockBadge = "NEW AREA";
+        public const string UnlockLabel = "UNLOCK";
+        public const string UnlockLaterLabel = "LATER";
+        public const string UnlockIncludesWorker = "Includes: 1 Worker";
+        public const string UnlockCostFree = "Cost: Free";
+        public const string UnlockLaterNote = "Later: tap the construction site on the island.";
+        public const string ConstructionSiteLabel = "Tap to unlock";
+
+        /// <summary>S9: "New Area Available: Pool".</summary>
+        public static string UnlockTitle(ResortGame game, BuildingId building) => $"New Area Available: {Building(game, building)}";
+
+        /// <summary>S9: "Adds: Relax demand".</summary>
+        public static string UnlockAddsNeed(ResortGame game, BuildingDefinition building) => $"Adds: {Need(game, building.need)} demand";
+
+        /// <summary>
+        /// S9 fires twice (Pool, Bungalows), and the second time must not feel recycled (UI doc S9, design-conflicts row 9):
+        /// each area has its own line about what it brings.
+        /// </summary>
+        public static string UnlockPitch(BuildingId building)
+        {
+            switch (building)
+            {
+                case BuildingId.Pool: return "Your guests want somewhere to relax. Open a pool!";
+                case BuildingId.Bungalows: return "Premium stays with an ocean view. Guests value it most.";
+                default: return "Your resort is ready to grow.";
+            }
+        }
+
+        /// <summary>Toast over the island once it's unlocked: "Pool is open! It came with 1 Worker."</summary>
+        public static string Unlocked(ResortGame game, BuildingId building) => $"{Building(game, building)} is open! It came with 1 Worker.";
+
         // VIP guests (OUR-8): the offer before a wave, the VIPs arriving in it and their own result on Wave Complete.
         public const string VipAcceptLabel = "ACCEPT";
         public const string VipDeclineLabel = "DECLINE";

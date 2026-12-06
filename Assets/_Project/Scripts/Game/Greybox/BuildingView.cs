@@ -132,10 +132,20 @@ namespace ResortEmpire.Game
         public void Refresh(ResortGame game, int? seated = null, int? waiting = null)
         {
             // Hidden while its building isn't on the island, and shown again once it is (an unlock, or a new game).
+            // Area unlock (S9): once it can be unlocked, it shows as a construction site the player can tap.
             BuildingRuntime runtime = game.GetBuilding(building);
             bool isOnIsland = runtime != null;
-            if (gameObject.activeSelf != isOnIsland) gameObject.SetActive(isOnIsland);
-            if (!isOnIsland) return;
+            IsConstructionSite = !isOnIsland && game.IsUnlockReached(building);
+            bool visible = isOnIsland || IsConstructionSite;
+            if (gameObject.activeSelf != visible) gameObject.SetActive(visible);
+            if (!visible) return;
+
+            ShowBuilt(isOnIsland);
+            if (IsConstructionSite)
+            {
+                ShowConstructionSite(game);
+                return;
+            }
 
             body.color = GreyboxPalette.ForBuilding(building);
             nameLabel.text = runtime.Definition.displayName;
@@ -145,6 +155,43 @@ namespace ResortEmpire.Game
             // The queue squares show the guests at the building beyond its seats, the same number as the needs panel (OUR-37).
             ShowQueue(waiting ?? game.GetNeedStatus(runtime.Need).Waiting);
             ShowWorker(runtime.HasWorker);
+        }
+
+        /// <summary>
+        /// Area unlock (S9): the building can be unlocked but isn't yet. Only its plate shows, greyed, with its name and
+        /// "Tap to unlock"; no art, seats, queue or Worker badge.
+        /// </summary>
+        public bool IsConstructionSite { get; private set; }
+
+        private bool? _shownBuilt;
+
+        /// <summary>Art, seats and the Worker badge for a building on the island; none of them for a construction site.</summary>
+        private void ShowBuilt(bool built)
+        {
+            if (_shownBuilt == built) return;
+            _shownBuilt = built;
+
+            foreach (SpriteRenderer sprite in art)
+            {
+                if (sprite != null) sprite.enabled = built;
+            }
+
+            if (workerBadge != null) workerBadge.gameObject.SetActive(built);
+            if (markersRoot != null) markersRoot.gameObject.SetActive(built);
+            if (!built && _stateGlow != null) _stateGlow.enabled = false;
+        }
+
+        private void ShowConstructionSite(ResortGame game)
+        {
+            body.color = GreyboxPalette.ConstructionSite;
+            nameLabel.text = GameText.Building(game, building);
+            // "Tap to unlock" only between waves (WR6); during a wave it's just a site.
+            bool tappable = game.CanUnlock(building);
+            statusLabel.text = tappable ? GameText.ConstructionSiteLabel : string.Empty;
+            statusLabel.color = GreyboxPalette.Primary;
+            if (statusBacking != null) statusBacking.enabled = tappable;
+            ShowsWorker = false;
+            ShownState = NeedState.Locked;
         }
 
         /// <summary>OUR-38 / OUR-39: red glow for BOTTLENECK, green for RECOVERING, none otherwise.</summary>

@@ -65,7 +65,7 @@ The greybox follows the Build/UI docs wherever the Figma conflicts (see [design-
 
 - S4 Wave Complete: rating, satisfaction %, rewards, What went well / Needs improvement, unhappy guests leaving
 - S5 Upgrade Suggestion tied to the longest bottleneck, and upgrading from a building tap between waves
-- S9 Area Unlock (one template, two triggers), including from a construction site tap
+- ✅ S9 Area Unlock (one template, two triggers), including from a construction site tap. Free until Coins exist
 - Pause on background + save/load of the full wave state (JSON in `persistentDataPath`), resume exactly (AC5)
 - Debug panel: jump to wave N, add Coins/Energy, time scale, reset save
 - Guests as simple sprites walking from the boat to the buildings

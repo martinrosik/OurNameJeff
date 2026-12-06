@@ -294,6 +294,16 @@ namespace ResortEmpire.Editor
                 case BuildingId.BeachBar:
                     art.Add(Art(parent, "Art", KenneyPirate + "structure-roof.png", new Vector3(0f, ArtY, 0f), 1.45f, ArtOrder));
                     break;
+                // Area unlocks (S9): greybox stand-ins until their art exists. Pool: a blue water basin in a light rim.
+                case BuildingId.Pool:
+                    art.Add(Sliced(parent, "Rim", GreyboxPalette.Paper, new Vector3(0f, ArtY - 0.05f, 0f), new Vector2(1.9f, 0.95f), ArtOrder));
+                    art.Add(Sliced(parent, "Art", GreyboxPalette.ForBuilding(BuildingId.Pool), new Vector3(0f, ArtY - 0.05f, 0f), new Vector2(1.7f, 0.75f), ArtOrder + 1));
+                    break;
+                // Bungalows: two small roofed huts side by side.
+                case BuildingId.Bungalows:
+                    art.Add(Art(parent, "Art", KenneyPirate + "structure-roof.png", new Vector3(-0.5f, ArtY, 0f), 0.95f, ArtOrder));
+                    art.Add(Art(parent, "Art", KenneyPirate + "structure-roof.png", new Vector3(0.5f, ArtY, 0f), 0.95f, ArtOrder));
+                    break;
                 default:
                     Debug.LogWarning($"No placeholder art for {building} yet; add a case in GreyboxSceneBuilder.BuildArt.");
                     break;
@@ -310,7 +320,7 @@ namespace ResortEmpire.Editor
                 case BuildingId.Reception: return new Vector3(0f, 1.55f, 0f);
                 case BuildingId.Restaurant: return new Vector3(-3.0f, 1.4f, 0f);
                 case BuildingId.BeachBar: return new Vector3(1.9f, -1.9f, 0f);
-                // Reserved spots for the later unlocks.
+                // Area unlocks (S9): a construction site here until the player unlocks it.
                 case BuildingId.Pool: return new Vector3(3.0f, 1.4f, 0f);
                 case BuildingId.Bungalows: return new Vector3(-2.0f, -1.9f, 0f);
                 default: return Vector3.zero;

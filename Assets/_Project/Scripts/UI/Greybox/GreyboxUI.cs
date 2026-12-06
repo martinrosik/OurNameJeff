@@ -16,6 +16,7 @@ namespace ResortEmpire.UI
     /// OUR-40: <see cref="WaveCompleteView"/> tells the player the wave is over.
     /// Energy: <see cref="SpeedUpView"/> offers Speed Up over an overloaded building; the top bar shows the Energy.
     /// VIP guests: <see cref="VipOfferView"/> lets the player accept or decline a VIP before the wave.
+    /// Area unlock (S9): <see cref="AreaUnlockView"/> offers a new area after Wave Complete or from a construction site tap.
     /// Settings: a gear in the top-right corner opens <see cref="SettingsView"/> (sound, PLAY TUTORIAL AGAIN).
     /// Tutorial: in the Tutorial scene, TutorialController hides the gear, draws its bubbles on a canvas of its own over
     /// this one, limits which buildings open and when Welcome Guests works, and swaps Wave Complete's Continue for
@@ -50,6 +51,7 @@ namespace ResortEmpire.UI
         private SpeedUpView _speedUp;
         private WaveCompleteView _waveComplete;
         private VipOfferView _vipOffer;
+        private AreaUnlockView _areaUnlock;
         private IslandView _island;
 
         internal HudView Hud => _hud;
@@ -61,6 +63,7 @@ namespace ResortEmpire.UI
         internal SpeedUpView SpeedUps => _speedUp;
         internal WaveCompleteView WaveComplete => _waveComplete;
         internal VipOfferView VipOffer => _vipOffer;
+        internal AreaUnlockView AreaUnlock => _areaUnlock;
         internal ResortGame Game => _game;
 
         /// <summary>The area right of the island, below the top bar (forecast now; needs panel OUR-37 during the wave).</summary>
@@ -118,7 +121,7 @@ namespace ResortEmpire.UI
         private void Update()
         {
             // OUR-45: a tap (released press) on a building, not on the UI, opens its Worker allocation sheet.
-            if (_game == null || _island == null || _workers.IsOpen || _settings.IsOpen || _vipOffer.IsVisible) return;
+            if (_game == null || _island == null || _workers.IsOpen || _settings.IsOpen || _vipOffer.IsVisible || _areaUnlock.IsVisible) return;
             Pointer pointer = Pointer.current;
             if (pointer == null || !pointer.press.wasReleasedThisFrame) return;
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
@@ -128,8 +131,15 @@ namespace ResortEmpire.UI
             Vector2 screen = pointer.position.ReadValue();
             Vector3 world = camera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, -camera.transform.position.z));
             BuildingView building = _island.GetBuildingAt(world);
-            if (building != null) OpenWorkerAllocation(building.Building);
+            if (building == null) return;
+
+            // Area unlock (S9): a construction site offers its unlock; a building on the island opens its Worker sheet.
+            if (_game.IsOnIsland(building.Building)) OpenWorkerAllocation(building.Building);
+            else OpenAreaUnlock(building.Building);
         }
+
+        /// <summary>Area unlock (S9): a tap on a construction site offers its unlock again (between waves only).</summary>
+        internal void OpenAreaUnlock(BuildingId building) => _areaUnlock.OpenFromConstructionSite(_game, building);
 
         private void LateUpdate()
         {
@@ -145,6 +155,7 @@ namespace ResortEmpire.UI
             _workers.Refresh(_game);
             _waveComplete.Refresh(_game);
             _vipOffer.Refresh(_game);
+            _areaUnlock.Refresh(_game);
         }
 
         /// <summary>OUR-45: opens the Worker allocation sheet for a building (a tap on the island or a needs-panel row).</summary>
@@ -240,6 +251,7 @@ namespace ResortEmpire.UI
             _workers = new WorkerAllocationView(this, safe); // last, so it draws over the HUD
             _waveComplete = new WaveCompleteView(this, canvasObject.transform); // on the canvas, so the dim also covers the notch area
             _vipOffer = new VipOfferView(this, canvasObject.transform); // VIP guests: accept or decline before the wave
+            _areaUnlock = new AreaUnlockView(this, canvasObject.transform); // S9: last, so it draws over the VIP offer it comes before
         }
     }
 }

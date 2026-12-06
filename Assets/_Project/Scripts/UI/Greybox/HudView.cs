@@ -189,8 +189,8 @@ namespace ResortEmpire.UI
             {
                 if (index >= _rows.Count) break;
 
-                BuildingDefinition definition = game.Config.GetBuildingForNeed(demand.Need);
-                BuildingRuntime building = definition != null ? game.GetBuilding(definition.building) : null;
+                BuildingRuntime building = game.GetBuildingForNeed(demand.Need);
+                BuildingDefinition definition = building?.Definition;
                 bool staffed = building != null && building.HasWorker;
 
                 (GameObject row, Image icon, TextMeshProUGUI need, TextMeshProUGUI place) = _rows[index];

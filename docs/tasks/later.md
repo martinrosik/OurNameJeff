@@ -33,11 +33,10 @@ the forecast doesn't show it.
 
 - **Upgrades**: seats 3 → 5 → 7 (the level data already exists in the config), costing 500 / 1,200 Coins.
   **Only between waves** (WR6). S5 suggests the building that was overloaded longest (AC6).
-- **Unlocks**: Pool (Relax) after wave 3 for 1,200 Coins; Bungalows (Ocean View) after wave 6 for 2,500 Coins.
-  - Each comes **with one Worker**, placed on the new building.
-  - The new need debuts at about half volume (the wave table already does this).
-  - A need whose building isn't bought never spawns (WR9).
-  - Reserved island spots exist in `GreyboxSceneBuilder.Offset()`.
+- **Unlocks**: built (see docs/development.md "Area unlock"), but **free**. Still missing: the Coins cost, Pool 1,200
+  and Bungalows 2,500 (Build doc §4.8). Whoever adds Coins: put the cost into `BuildingDefinition`, refuse the unlock
+  in `ResortGame.CheckUnlock` without enough Coins (a new `UnlockResult`), spend them in `UnlockBuilding`, and show
+  the cost instead of "Cost: Free" in `AreaUnlockView` (`GameText.UnlockCostFree`).
 
 ## Pause and save (Build doc §4.3, AC5)
 

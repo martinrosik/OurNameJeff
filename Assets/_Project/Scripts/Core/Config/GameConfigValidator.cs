@@ -214,6 +214,7 @@ namespace ResortEmpire.Core
         private static void ValidateBuildings(GameConfig config, List<string> errors)
         {
             var seen = new HashSet<BuildingId>();
+            int startBuildings = 0;
             int staffed = 0;
             foreach (BuildingDefinition b in config.buildings)
             {
@@ -236,16 +237,35 @@ namespace ResortEmpire.Core
                     if (i > 0 && b.levels[i].seats < b.levels[i - 1].seats) errors.Add($"Building {b.building}: seats must not drop at level {i + 1}.");
                 }
 
-                if (b.staffedAtStart) staffed++;
+                if (b.unlockAfterWave < 0) errors.Add($"Building {b.building}: unlockAfterWave must be 0 (on the island from the start) or more (is {b.unlockAfterWave}).");
+
+                if (b.IsOnIslandAtStart)
+                {
+                    startBuildings++;
+                    if (b.staffedAtStart) staffed++;
+                    continue;
+                }
+
+                // Area unlock: offered once its wave is complete, so it must be a wave the player can still finish before the last one.
+                int waveCount = config.waves?.Count ?? 0;
+                if (b.unlockAfterWave >= waveCount)
+                {
+                    errors.Add($"Building {b.building}: unlockAfterWave {b.unlockAfterWave} is never reached before the last wave ({waveCount} waves).");
+                }
+
+                if (b.staffedAtStart)
+                {
+                    errors.Add($"Building {b.building} is unlocked later (after wave {b.unlockAfterWave}), so it can't start with a Worker: it brings its own when unlocked.");
+                }
             }
 
-            if (seen.Count == 0)
+            if (startBuildings == 0)
             {
-                errors.Add("At least one building is required.");
+                errors.Add("At least one building must be on the island from the start (unlockAfterWave 0).");
             }
-            else if (staffed != seen.Count - 1)
+            else if (staffed != startBuildings - 1)
             {
-                errors.Add($"Workers must be one fewer than buildings at the start (buildings {seen.Count}, staffed {staffed}). The empty building is the player's allocation decision.");
+                errors.Add($"Workers must be one fewer than buildings at the start (buildings {startBuildings}, staffed {staffed}). The empty building is the player's allocation decision.");
             }
         }
     }

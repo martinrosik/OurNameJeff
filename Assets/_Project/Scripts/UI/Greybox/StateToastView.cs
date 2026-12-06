@@ -13,6 +13,7 @@ namespace ResortEmpire.UI
     /// <item>BOTTLENECK: red "! Beach Bar queue growing" with a guest quote ("Drinks takes a bit too long.");</item>
     /// <item>RECOVERING: green "Beach Bar is catching up", in the same frame as the Worker move that caused it.</item>
     /// </list>
+    /// Area unlock (S9): green "Pool is open! It came with 1 Worker." once a building is unlocked.
     /// It sits in the top bar, fades after a few seconds. Never a countdown or a satisfaction number (Build doc §4.4).
     /// </summary>
     internal sealed class StateToastView
@@ -29,6 +30,7 @@ namespace ResortEmpire.UI
         private readonly TextMeshProUGUI _title;
         private readonly TextMeshProUGUI _quote;
         private readonly Dictionary<NeedId, NeedState> _lastStates = new Dictionary<NeedId, NeedState>();
+        private readonly HashSet<BuildingId> _knownBuildings = new HashSet<BuildingId>();
         private ResortGame _game;
         private WaveSimulation _vipAnnounced;
         private float _age = float.MaxValue;
@@ -60,11 +62,19 @@ namespace ResortEmpire.UI
             {
                 _game = game;
                 _lastStates.Clear();
+                _knownBuildings.Clear();
+                foreach (BuildingRuntime building in game.Buildings) _knownBuildings.Add(building.Id);
                 Hide();
             }
 
             foreach (BuildingRuntime building in game.Buildings)
             {
+                // Area unlock (S9): a building that wasn't on the island a frame ago was just unlocked.
+                if (_knownBuildings.Add(building.Id))
+                {
+                    Show(GameText.Unlocked(game, building.Id), string.Empty, GreyboxPalette.WorkerOn);
+                }
+
                 NeedState state = game.GetNeedState(building.Need);
                 _lastStates.TryGetValue(building.Need, out NeedState last);
                 _lastStates[building.Need] = state;
