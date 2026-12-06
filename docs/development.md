@@ -32,6 +32,10 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
   why ("Its Food queue was too long for 34 s of the wave", `ResortGame.UpgradeSuggestion`, `UpgradeSuggestionView`).
   Only a building with a higher level is suggested. It waits before the next wave; **UPGRADE NOW** and **LATER** both
   close it until upgrades exist (OUR-53), and Welcome Guests counts as later. Off in the tutorial (its own Continue)
+- **OUR-52**: the S5 card compares the building before and after the suggested upgrade: "NOW 3 seats -> AFTER
+  UPGRADE 5 seats" (after in green) and "+2 guests served at the same time.", from the config's levels
+  (`BuildingRuntime.NextLevelSeats`). Seats only: a prototype upgrade changes nothing else (UI doc S5). The arrow is
+  drawn at runtime (`ResultIconArt.Arrow`): LiberationSans SDF has no arrow glyph
 - **Wave difficulty**: every wave is harder than the one before it (`WaveProgression`)
 - **Tutorial**: a practice wave with speech bubbles in `Tutorial.unity`, then the real game (see [Tutorial](#tutorial))
 - **Guest mood bubbles**: a guest walking out of a building shows a smile, flat face or frown for 2 s, from its delay

@@ -367,11 +367,19 @@ namespace ResortEmpire.Game
         public const string UpgradeSuggestionBadge = "UPGRADE";
         public const string UpgradeNowLabel = "UPGRADE NOW";
         public const string UpgradeLaterLabel = "LATER";
-        public const string UpgradeSuggestionBenefit = "More seats serve more guests at the same time.";
+        public const string UpgradeBeforeLabel = "NOW";
+        public const string UpgradeAfterLabel = "AFTER UPGRADE";
         public const string UpgradeComingSoonNote = "Upgrades are coming soon.";
 
         /// <summary>"Upgrade the Restaurant".</summary>
         public static string UpgradeSuggestionTitle(ResortGame game, BuildingId building) => $"Upgrade the {Building(game, building)}";
+
+        /// <summary>OUR-52: one side of the S5 before/after, "3 seats" or "1 seat".</summary>
+        public static string Seats(int seats) => seats == 1 ? "1 seat" : $"{seats} seats";
+
+        /// <summary>OUR-52: what the extra seats do, "+2 guests served at the same time."</summary>
+        public static string UpgradeSuggestionBenefit(BuildingRuntime building) =>
+            $"+{building.NextLevelSeats - building.Seats} guests served at the same time.";
 
         /// <summary>"Its Food queue was too long for 34 s of the wave." Rounded up, so a short bottleneck never reads 0 s.</summary>
         public static string UpgradeSuggestionReason(ResortGame game, NeedId need, double bottleneckSeconds) =>

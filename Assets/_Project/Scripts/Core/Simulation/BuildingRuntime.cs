@@ -33,5 +33,11 @@ namespace ResortEmpire.Core
 
         /// <summary>Capacity: guests served at the same time (OUR-50 shows it as seat squares).</summary>
         public int Seats => Definition.GetLevel(Level).seats;
+
+        /// <summary>OUR-51 / OUR-52: whether the config has a higher level, so an upgrade can still add seats.</summary>
+        public bool HasNextLevel => Level < Definition.levels.Count;
+
+        /// <summary>OUR-52: seats after the next upgrade (S5 before/after); the current seats when there is no higher level.</summary>
+        public int NextLevelSeats => Definition.GetLevel(Level + 1).seats;
     }
 }
