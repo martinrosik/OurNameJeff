@@ -977,7 +977,30 @@ namespace ResortEmpire.Tests
                 Assert.AreEqual(2, Game.GetBuilding(BuildingId.Restaurant).Level);
                 Assert.AreEqual(5, _island.GetView(BuildingId.Restaurant).ShownSeats, "The island shows the new seats at once.");
                 Assert.IsTrue(_ui.StateToast.IsVisible);
-                Assert.AreEqual("Restaurant upgraded! 5 seats", _ui.StateToast.Title);
+                Assert.AreEqual("Restaurant: 5 seats now!", _ui.StateToast.Title);
+            }
+            finally
+            {
+                Game.Config.waves[0].food = savedFood;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OUR30_ABuildingAtItsLastLevelIsNotTheNextUpgrade()
+        {
+            int savedFood = Game.Config.waves[0].food;
+            Game.Config.waves[0].food = 30;
+            try
+            {
+                Assert.AreEqual(UpgradeResult.Upgraded, Game.UpgradeBuilding(BuildingId.Restaurant));
+                Assert.AreEqual(UpgradeResult.Upgraded, Game.UpgradeBuilding(BuildingId.Restaurant));
+                yield return FinishAWaveWithALongFoodQueue();
+                Assert.AreEqual(NeedId.Food, Game.LastWaveResult.Breakdown.UpgradeNeed, "The Restaurant's queue was still too long.");
+
+                Assert.AreEqual(string.Empty, _ui.WaveComplete.NextUpgradeText, "7 seats is the last level: nothing to upgrade.");
+                _ui.WaveComplete.ContinueButton.onClick.Invoke();
+                yield return null;
+                Assert.IsFalse(_ui.UpgradeSuggestion.IsVisible);
             }
             finally
             {

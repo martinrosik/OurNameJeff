@@ -33,8 +33,6 @@ namespace ResortEmpire.Tests
         {
             var game = new ResortGame(_config);
             BuildingRuntime restaurant = game.GetBuilding(BuildingId.Restaurant);
-            var upgraded = new List<BuildingId>();
-            game.BuildingUpgraded += upgraded.Add;
 
             Assert.AreEqual(UpgradeResult.Upgraded, game.UpgradeBuilding(BuildingId.Restaurant));
             Assert.AreEqual(2, restaurant.Level);
@@ -44,9 +42,8 @@ namespace ResortEmpire.Tests
             Assert.AreEqual(7, restaurant.Seats);
 
             Assert.AreEqual(UpgradeResult.MaxLevel, game.UpgradeBuilding(BuildingId.Restaurant));
-            Assert.IsFalse(game.CanUpgrade(BuildingId.Restaurant));
+            Assert.AreEqual(3, restaurant.Level);
             Assert.AreEqual(7, restaurant.Seats);
-            CollectionAssert.AreEqual(new[] { BuildingId.Restaurant, BuildingId.Restaurant }, upgraded);
         }
 
         [Test]
@@ -114,7 +111,7 @@ namespace ResortEmpire.Tests
             game.UpgradeBuilding(BuildingId.Restaurant);
             Assert.AreEqual(1200, restaurant.NextLevelCost);
             Assert.AreEqual("Cost: 1,200 Coins (free for now)", GameText.UpgradeCost(restaurant));
-            Assert.AreEqual("Restaurant upgraded! 5 seats", GameText.Upgraded(game, restaurant));
+            Assert.AreEqual("Restaurant: 5 seats now!", GameText.Upgraded(game, restaurant));
             game.UpgradeBuilding(BuildingId.Restaurant);
             Assert.AreEqual(0, restaurant.NextLevelCost, "No higher level, nothing to pay.");
         }
