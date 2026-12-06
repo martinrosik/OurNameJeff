@@ -237,6 +237,7 @@ namespace ResortEmpire.Core
                 {
                     if (b.levels[i].seats < 1) errors.Add($"Building {b.building} level {i + 1} needs at least 1 seat.");
                     if (i > 0 && b.levels[i].seats < b.levels[i - 1].seats) errors.Add($"Building {b.building}: seats must not drop at level {i + 1}.");
+                    if (b.levels[i].upgradeCost < 0) errors.Add($"Building {b.building} level {i + 1}: upgradeCost must not be negative.");
                 }
 
                 if (b.unlockAfterWave < 0) errors.Add($"Building {b.building}: unlockAfterWave must be 0 (on the island from the start) or more (is {b.unlockAfterWave}).");

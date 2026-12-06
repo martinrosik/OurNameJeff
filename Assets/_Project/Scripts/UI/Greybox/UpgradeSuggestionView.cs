@@ -9,8 +9,8 @@ namespace ResortEmpire.UI
     /// <summary>
     /// OUR-51 (UI doc S5 Upgrade Suggestion): a card in the middle of the dimmed screen right after Wave Complete. It
     /// suggests upgrading the worst-performing building (<see cref="ResortGame.UpgradeSuggestion"/>) and says why: how
-    /// long its queue was too long. <b>Upgrade Now</b> and <b>Later</b> both close it for now; Upgrade Now buys the
-    /// upgrade once upgrades exist (OUR-53).
+    /// long its queue was too long. <b>Upgrade Now</b> raises the building a level (OUR-53); <b>Later</b> closes the card.
+    /// OUR-53: the card shows the upgrade's cost, free until Coins exist (OUR-19).
     /// OUR-52: a before/after of the building's seats, "NOW 3 seats -> AFTER UPGRADE 5 seats", the one thing a prototype
     /// upgrade changes (UI doc S5).
     /// </summary>
@@ -31,6 +31,7 @@ namespace ResortEmpire.UI
         private readonly TextMeshProUGUI _seatsBefore;
         private readonly TextMeshProUGUI _seatsAfter;
         private readonly TextMeshProUGUI _benefit;
+        private readonly TextMeshProUGUI _cost;
 
         public UpgradeSuggestionView(GreyboxUI owner, Transform canvas)
         {
@@ -65,13 +66,12 @@ namespace ResortEmpire.UI
             arrow.rectTransform.At(top, top, new Vector2(0f, ComparisonY - 16f), new Vector2(ArrowSize, ArrowSize));
 
             _benefit = Line("Benefit", card.transform, -130f, FontStyles.Normal);
-            TextMeshProUGUI note = Line("ComingSoonNote", card.transform, -150f, FontStyles.Italic);
-            note.text = GameText.UpgradeComingSoonNote;
-            note.color = UIFactory.Ink.WithAlpha(0.7f);
+            _cost = Line("Cost", card.transform, -150f, FontStyles.Italic);
+            _cost.color = UIFactory.Ink.WithAlpha(0.7f);
 
-            UpgradeNowButton = UIFactory.Button("UpgradeNow", card.transform, GameText.UpgradeNowLabel, GreyboxPalette.Primary, Color.white, 15, Close);
+            UpgradeNowButton = UIFactory.Button("UpgradeNow", card.transform, GameText.UpgradeNowLabel, GreyboxPalette.Primary, Color.white, 15, PressUpgradeNow);
             ((RectTransform)UpgradeNowButton.transform).At(bottom, bottom, new Vector2(-72f, 12f), new Vector2(136f, 40f));
-            LaterButton = UIFactory.Button("Later", card.transform, GameText.UpgradeLaterLabel, Color.white, UIFactory.Ink, 15, Close);
+            LaterButton = UIFactory.Button("Later", card.transform, GameText.UpgradeLaterLabel, Color.white, UIFactory.Ink, 15, PressLater);
             ((RectTransform)LaterButton.transform).At(bottom, bottom, new Vector2(72f, 12f), new Vector2(136f, 40f));
 
             _root.SetActive(false);
@@ -84,6 +84,7 @@ namespace ResortEmpire.UI
         public string SeatsAfterText => _seatsAfter.text;
         public Color SeatsAfterColor => _seatsAfter.color;
         public string BenefitText => _benefit.text;
+        public string CostText => _cost.text;
         public Button UpgradeNowButton { get; }
         public Button LaterButton { get; }
 
@@ -99,6 +100,7 @@ namespace ResortEmpire.UI
             _seatsBefore.text = GameText.Seats(building.Seats);
             _seatsAfter.text = GameText.Seats(building.NextLevelSeats);
             _benefit.text = GameText.UpgradeSuggestionBenefit(building);
+            _cost.text = GameText.UpgradeCost(building);
         }
 
         private static TextMeshProUGUI Line(string name, Transform parent, float y, FontStyles style)
@@ -127,8 +129,15 @@ namespace ResortEmpire.UI
             return text;
         }
 
-        // Upgrade Now buys the upgrade once upgrades exist (OUR-53); until then both buttons close the card.
-        private void Close()
+        private void PressUpgradeNow()
+        {
+            ResortGame game = _owner.Game;
+            if (game?.UpgradeSuggestion is BuildingRuntime building) game.UpgradeBuilding(building.Id);
+            _root.SetActive(false);
+        }
+
+        // Later closes the card; the building can still be upgraded once the suggestion comes again after a wave.
+        private void PressLater()
         {
             _owner.Game?.DismissUpgradeSuggestion();
             _root.SetActive(false);

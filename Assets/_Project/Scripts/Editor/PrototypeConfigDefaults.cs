@@ -140,7 +140,7 @@ namespace ResortEmpire.Editor
         private static NeedDefinition Need(NeedId id, string name) =>
             new NeedDefinition { need = id, displayName = name };
 
-        // OUR-50: capacity per level, seats 3 → 5 → 7 (upgrades come in a later sprint).
+        // OUR-50: capacity per level, seats 3 → 5 → 7. OUR-53: upgrade costs 500 / 1,200 Coins (Build doc §4.8).
         private static BuildingDefinition Building(BuildingId id, string name, NeedId need, string managerTitle, bool staffed, int unlockAfterWave = 0) =>
             new BuildingDefinition
             {
@@ -153,8 +153,8 @@ namespace ResortEmpire.Editor
                 levels = new List<BuildingLevel>
                 {
                     new BuildingLevel { seats = 3 },
-                    new BuildingLevel { seats = 5 },
-                    new BuildingLevel { seats = 7 },
+                    new BuildingLevel { seats = 5, upgradeCost = 500 },
+                    new BuildingLevel { seats = 7, upgradeCost = 1200 },
                 },
             };
 

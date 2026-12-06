@@ -30,12 +30,18 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
   (Build doc AC6, `WaveBreakdown.UpgradeNeed`). No line when no need was in BOTTLENECK: then a Worker, not seats, is the fix
 - **OUR-51**: after CONTINUE on Wave Complete, the S5 card suggests upgrading that worst-performing building and says
   why ("Its Food queue was too long for 34 s of the wave", `ResortGame.UpgradeSuggestion`, `UpgradeSuggestionView`).
-  Only a building with a higher level is suggested. It waits before the next wave; **UPGRADE NOW** and **LATER** both
-  close it until upgrades exist (OUR-53), and Welcome Guests counts as later. Off in the tutorial (its own Continue)
+  Only a building with a higher level is suggested. It waits before the next wave; **LATER** or Welcome Guests close
+  it. Off in the tutorial (its own Continue)
 - **OUR-52**: the S5 card compares the building before and after the suggested upgrade: "NOW 3 seats -> AFTER
   UPGRADE 5 seats" (after in green) and "+2 guests served at the same time.", from the config's levels
   (`BuildingRuntime.NextLevelSeats`). Seats only: a prototype upgrade changes nothing else (UI doc S5). The arrow is
   drawn at runtime (`ResultIconArt.Arrow`): LiberationSans SDF has no arrow glyph
+- **OUR-53**: **UPGRADE NOW** on the S5 card raises the building one level (`ResortGame.UpgradeBuilding`): seats
+  3 -> 5 -> 7 from the next wave on, the island's seat squares grow at once, and a toast says "Restaurant upgraded!
+  5 seats". Between waves only (WR6), never past the config's last level. **Free for now**: the Build doc costs (500 /
+  1,200 Coins, `upgradeCost` in the config's building levels) show on the card as "Cost: 500 Coins (free for now)".
+  Coins are a teammate's ticket (OUR-19): charge them in `ResortGame.CheckUpgrade` (a new `UpgradeResult`) and
+  `UpgradeBuilding`, and drop "(free for now)" from `GameText.UpgradeCost`
 - **Wave difficulty**: every wave is harder than the one before it (`WaveProgression`)
 - **Tutorial**: a practice wave with speech bubbles in `Tutorial.unity`, then the real game (see [Tutorial](#tutorial))
 - **Guest mood bubbles**: a guest walking out of a building shows a smile, flat face or frown for 2 s, from its delay
