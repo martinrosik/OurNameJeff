@@ -115,6 +115,8 @@ namespace ResortEmpire.Tests
             Assert.AreEqual(0, game.Energy, "Paid with the result, not before.");
 
             Assert.IsTrue(game.FinishResolving());
+            Assert.AreEqual(0, game.Energy, "Shown on Wave Complete, added by Claim Rewards.");
+            Assert.IsTrue(game.ClaimRewards());
             Assert.AreEqual(result.EnergyGain, game.Energy);
         }
 
@@ -158,6 +160,7 @@ namespace ResortEmpire.Tests
             Assert.AreEqual(Energy.GetGain(result.Rating), result.EnergyGain, "The wave pays the wave table.");
             Assert.AreEqual(_config.vip.GetEnergyGain(result.Vip.Rating), result.Vip.EnergyGain, "The VIPs pay the VIP table on top.");
             Assert.IsTrue(game.FinishResolving());
+            Assert.IsTrue(game.ClaimRewards());
             Assert.AreEqual(result.EnergyGain + result.Vip.EnergyGain, game.Energy);
         }
 

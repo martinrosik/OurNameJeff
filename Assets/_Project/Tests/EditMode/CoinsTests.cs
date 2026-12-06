@@ -8,7 +8,7 @@ namespace ResortEmpire.Tests
     /// <summary>
     /// Earning Coins (Build doc §4.8 "Príjem z vlny"): a finished wave pays units served × coins_per_unit 16 × the rating's
     /// multiplier (1★ 0.4 · 2★ 0.6 · 3★ 0.8 · 4★ 1.0 · 5★ 1.2 · Perfect 1.3). Every unit counts, the Sudden rush's and the
-    /// VIPs' too. Even 1 star pays. Coins never change during a wave (no passive income).
+    /// VIPs' too. Even 1 star pays. Coins never change during a wave (no passive income); Claim Rewards adds them.
     /// </summary>
     public class CoinsTests
     {
@@ -35,12 +35,12 @@ namespace ResortEmpire.Tests
             return game.LastWaveResult;
         }
 
-        /// <summary>Plays the next wave, completes it and returns to AWAITING_WAVE.</summary>
-        private static WaveResult PlayAndContinue(ResortGame game)
+        /// <summary>Plays the next wave, completes it and claims its rewards (back to AWAITING_WAVE).</summary>
+        private static WaveResult PlayAndClaim(ResortGame game)
         {
             WaveResult result = PlayWave(game);
             Assert.IsTrue(game.FinishResolving());
-            Assert.IsTrue(game.ContinueAfterWave());
+            Assert.IsTrue(game.ClaimRewards());
             return result;
         }
 
@@ -108,7 +108,7 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
-        public void AFinishedWavePaysItsCoinsOnceOnWaveComplete()
+        public void AFinishedWavePaysItsCoinsOnceWhenTheRewardsAreClaimed()
         {
             var game = new ResortGame(_config);
 
@@ -118,10 +118,13 @@ namespace ResortEmpire.Tests
             Assert.AreEqual(0, game.Coins, "Not before Wave Complete.");
 
             Assert.IsTrue(game.FinishResolving());
+            Assert.AreEqual(0, game.Coins, "Shown on Wave Complete, added by Claim Rewards.");
+
+            Assert.IsTrue(game.ClaimRewards());
             Assert.AreEqual(result.CoinsGain, game.Coins);
 
-            Assert.IsTrue(game.ContinueAfterWave());
-            Assert.AreEqual(result.CoinsGain, game.Coins, "Continue doesn't pay it again.");
+            Assert.IsFalse(game.ClaimRewards());
+            Assert.AreEqual(result.CoinsGain, game.Coins, "A second claim doesn't pay it again.");
         }
 
         [Test]
@@ -138,7 +141,7 @@ namespace ResortEmpire.Tests
             }
 
             Assert.AreEqual(GamePhase.WaveResolving, game.Phase);
-            Assert.AreEqual(100, game.Coins, "Paid on Wave Complete, not while the guests walk back.");
+            Assert.AreEqual(100, game.Coins, "Paid on Claim Rewards, not while the guests walk back.");
         }
 
         [Test]
@@ -147,7 +150,7 @@ namespace ResortEmpire.Tests
             _config.waves[0].food = 30; // a big Food demand on the empty Restaurant
             var game = new ResortGame(_config);
 
-            WaveResult result = PlayAndContinue(game);
+            WaveResult result = PlayAndClaim(game);
 
             Assert.Less(result.Rating, WaveRating.ThreeStars);
             Assert.AreEqual(Settings.GetGain(result.UnitsServed, result.Rating), result.CoinsGain);
@@ -172,7 +175,7 @@ namespace ResortEmpire.Tests
         public void TheSuddenRushUnitsArePaidToo()
         {
             var game = new ResortGame(_config); // no random: the rush wave (wave 2) always has its rush
-            PlayAndContinue(game);
+            PlayAndClaim(game);
             if (game.IsVipOffered) game.DeclineVip(); // a plain wave plus the rush
 
             int planned = ForecastUnits(game.GetNextWaveForecast());
@@ -187,7 +190,7 @@ namespace ResortEmpire.Tests
         {
             _config.wave.suddenRushEnabled = false;
             var game = new ResortGame(_config);
-            PlayAndContinue(game);
+            PlayAndClaim(game);
             Assert.IsTrue(game.AcceptVip(), "The first VIP group asks to join wave 2.");
 
             int planned = ForecastUnits(game.GetNextWaveForecast());
@@ -206,7 +209,7 @@ namespace ResortEmpire.Tests
             {
                 if (game.IsVipOffered) game.DeclineVip();
                 if (game.IsUnlockOffered) game.SkipUnlock();
-                paid += PlayAndContinue(game).CoinsGain;
+                paid += PlayAndClaim(game).CoinsGain;
                 Assert.AreEqual(paid, game.Coins, $"After wave {game.CompletedWaves}.");
             }
 

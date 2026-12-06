@@ -114,8 +114,9 @@ namespace ResortEmpire.Core
         }
 
         /// <summary>
-        /// Coins (GDD §9, Build doc §4.8): what finished waves paid (<see cref="WaveResult.CoinsGain"/>). They only come
-        /// from waves, never tick up over time, and are spent between waves.
+        /// Coins (GDD §9, Build doc §4.8): what finished waves paid (<see cref="WaveResult.CoinsGain"/>), added when the
+        /// player claims each wave's rewards (<see cref="ClaimRewards"/>). They only come from waves, never tick up over
+        /// time, and are spent between waves. Resort Value and Energy arrive with the same claim.
         /// </summary>
         public int Coins { get; private set; }
 
@@ -638,42 +639,51 @@ namespace ResortEmpire.Core
 
         /// <summary>
         /// OUR-35: WAVE_RESOLVING → WAVE_COMPLETE. The Game layer calls it once every guest is back on the boat
-        /// (or right away when there are no guest views). Counts the wave and shows the next forecast.
+        /// (or right away when there are no guest views). Counts the wave and shows its result. What the wave earned
+        /// waits on the result until the player claims it (<see cref="ClaimRewards"/>).
         /// </summary>
         public bool FinishResolving()
         {
             if (Phase != GamePhase.WaveResolving) return false;
 
             CompletedWaves++;
-
-            // Coins: the wave's pay (units served × Coins per unit × the rating's multiplier).
-            Coins += LastWaveResult?.CoinsGain ?? 0;
-
-            // Resort Value grows with the rating; a weak wave adds 0, never less (it only ever grows). VIPs add theirs on top.
-            ResortValue += LastWaveResult?.TotalResortValueGain ?? 0;
-
-            // Energy: paid with the wave's result, plus the VIPs'. No cap in the prototype (Build doc §4.6).
-            Energy += LastWaveResult?.TotalEnergyGain ?? 0;
-
             SetPhase(GamePhase.WaveComplete);
             WaveCompleted?.Invoke(LastWaveResult);
             return true;
         }
 
         /// <summary>
-        /// OUR-40: the player pressed Continue on Wave Complete. WAVE_COMPLETE → AWAITING_WAVE, with the next wave's
-        /// forecast. UPGRADE goes in between once upgrades exist (later sprint). Area unlock (S9): a building whose wave
-        /// this was is offered before the next wave (<see cref="UnlockOffer"/>).
+        /// OUR-29 (UI doc S4, Build doc §4.3 "WAVE_COMPLETE —player: Claim→"): the player pressed Claim Rewards on Wave
+        /// Complete. Adds what the wave earned, exactly once:
+        /// <list type="bullet">
+        /// <item>Coins: units served × Coins per unit × the rating's multiplier;</item>
+        /// <item>Resort Value: by the rating, plus the VIPs'; a weak wave adds 0, never less (it only ever grows);</item>
+        /// <item>Energy: by the rating, plus the VIPs'. No cap in the prototype (Build doc §4.6).</item>
+        /// </list>
+        /// Then WAVE_COMPLETE → AWAITING_WAVE with the next wave's forecast (UPGRADE goes in between once upgrades exist).
+        /// Area unlock (S9): a building whose wave this was is offered before the next wave (<see cref="UnlockOffer"/>).
+        /// Refused (false, nothing added) in any other phase, so a second claim pays nothing.
         /// </summary>
-        public bool ContinueAfterWave()
+        public bool ClaimRewards()
         {
             if (Phase != GamePhase.WaveComplete) return false;
+
+            WaveResult result = LastWaveResult;
+            Coins += result?.CoinsGain ?? 0;
+            ResortValue += result?.TotalResortValueGain ?? 0;
+            Energy += result?.TotalEnergyGain ?? 0;
 
             OfferVipForNextWave();
             if (HasNextWave) OfferUnlockForNextWave();
             SetPhase(GamePhase.AwaitingWave);
             return true;
         }
+
+        /// <summary>
+        /// OUR-40's name for leaving Wave Complete, from before its button became Claim Rewards: the same as
+        /// <see cref="ClaimRewards"/>, so leaving the card always pays the wave.
+        /// </summary>
+        public bool ContinueAfterWave() => ClaimRewards();
 
         /// <summary>
         /// Sudden rush: whether wave <paramref name="waveIndex"/> gets one (Build doc §4.6, §4.8). Always in the rush

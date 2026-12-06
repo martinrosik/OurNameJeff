@@ -77,7 +77,7 @@ namespace ResortEmpire.UI
         /// <summary>Whether the settings gear shows. The Tutorial scene turns it off: SKIP TUTORIAL sits in that corner there.</summary>
         internal bool SettingsAvailable { get; set; } = true;
 
-        /// <summary>Tutorial: the label and action that replace Continue on Wave Complete (null: the normal Continue).</summary>
+        /// <summary>Tutorial: the label and action that replace Claim Rewards on Wave Complete (null: the normal Claim Rewards).</summary>
         internal string ContinueLabelOverride { get; private set; }
 
         /// <summary>
@@ -179,11 +179,11 @@ namespace ResortEmpire.UI
             if (IsWaveStartAllowed) _game.StartWave();
         }
 
-        /// <summary>OUR-40: Continue pressed on Wave Complete.</summary>
-        internal void ContinueAfterWave()
+        /// <summary>OUR-29: Claim Rewards pressed on Wave Complete (the tutorial's own button, when it set one).</summary>
+        internal void ClaimRewards()
         {
             if (_continueOverride != null) _continueOverride();
-            else _game.ContinueAfterWave();
+            else _game.ClaimRewards();
         }
 
         /// <summary>Tutorial: Wave Complete's button shows <paramref name="label"/> and runs <paramref name="onContinue"/> instead.</summary>

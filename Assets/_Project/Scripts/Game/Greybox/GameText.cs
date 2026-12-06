@@ -262,7 +262,9 @@ namespace ResortEmpire.Game
 
         // OUR-40: Wave Complete.
         public const string GuestsServedLabel = "Guests served";
-        public const string ContinueLabel = "CONTINUE";
+
+        // OUR-29 (UI doc S4): the card's main button adds what the wave earned and returns to the island.
+        public const string ClaimRewardsLabel = "CLAIM REWARDS";
 
         public static string WaveCompleteTitle(int waveNumber) => $"WAVE {waveNumber} COMPLETE";
 

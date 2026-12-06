@@ -34,7 +34,7 @@ namespace ResortEmpire.Core
         /// </summary>
         WaveResolving = 4,
 
-        /// <summary>The wave is over and counted (OUR-35). Ends with <see cref="ResortGame.ContinueAfterWave"/> (OUR-40).</summary>
+        /// <summary>The wave is over and counted (OUR-35): its result shows. Ends with <see cref="ResortGame.ClaimRewards"/> (OUR-29).</summary>
         WaveComplete = 5,
 
         /// <summary>Upgrade suggestion (S5) and area unlocks (S9) after a wave. Not implemented yet (later sprint).</summary>

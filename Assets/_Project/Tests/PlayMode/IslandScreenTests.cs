@@ -908,7 +908,7 @@ namespace ResortEmpire.Tests
         }
 
         [UnityTest]
-        public IEnumerator Coins_TheTopBarShowsThemAndWaveCompleteShowsWhatTheWavePaid()
+        public IEnumerator Coins_TheTopBarShowsThemAndClaimRewardsAddsWhatTheWavePaid()
         {
             yield return null;
             int start = Game.Coins;
@@ -926,11 +926,11 @@ namespace ResortEmpire.Tests
             Assert.Greater(gain, 0);
             Assert.AreEqual(gain, result.CoinsGain);
             Assert.AreEqual($"+{GameText.Coins(gain)}", _ui.WaveComplete.CoinsGainText);
-            Assert.AreEqual(GameText.Coins(start + gain), _ui.Hud.CoinsText);
+            Assert.AreEqual(GameText.Coins(start), _ui.Hud.CoinsText, "Shown on the card, added by Claim Rewards.");
 
             _ui.WaveComplete.ContinueButton.onClick.Invoke();
             yield return null;
-            Assert.AreEqual(GameText.Coins(start + gain), _ui.Hud.CoinsText, "Continue doesn't pay it again.");
+            Assert.AreEqual(GameText.Coins(start + gain), _ui.Hud.CoinsText, "Claimed.");
             Assert.AreEqual(string.Empty, _ui.WaveComplete.CoinsGainText, "The rewards leave with the card.");
         }
 
@@ -950,11 +950,11 @@ namespace ResortEmpire.Tests
             Assert.Greater(gain, 0, "Wave 1 handled with the starting Workers earns Resort Value.");
             Assert.AreEqual(gain, result.ResortValueGain);
             Assert.AreEqual($"+{GameText.ResortValue(gain)}", _ui.WaveComplete.ResortValueGainText);
-            Assert.AreEqual(GameText.ResortValue(start + gain), _ui.Hud.ResortValueText);
+            Assert.AreEqual(GameText.ResortValue(start), _ui.Hud.ResortValueText, "Shown on the card, added by Claim Rewards.");
 
             _ui.WaveComplete.ContinueButton.onClick.Invoke();
             yield return null;
-            Assert.AreEqual(GameText.ResortValue(start + gain), _ui.Hud.ResortValueText, "Continue doesn't add it again.");
+            Assert.AreEqual(GameText.ResortValue(start + gain), _ui.Hud.ResortValueText, "Claimed.");
         }
 
         [UnityTest]
@@ -1005,6 +1005,32 @@ namespace ResortEmpire.Tests
             ((RectTransform)_ui.Settings.GearButton.transform).GetWorldCorners(gear);
             Assert.Greater(pill[2].y, Screen.height * 0.9f, "In the top bar.");
             Assert.LessOrEqual(pill[2].x, gear[0].x, "Left of the gear, not on top of it.");
+        }
+
+        [UnityTest]
+        public IEnumerator OUR29_ClaimRewardsAddsTheWholeRewardToTheTopBarInOneTap()
+        {
+            yield return null;
+            int coins = Game.Coins, energy = Game.Energy, resortValue = Game.ResortValue;
+            Game.StartWave();
+            yield return FinishStartedWave();
+
+            Button claim = _ui.WaveComplete.ContinueButton;
+            Assert.AreEqual(GameText.ClaimRewardsLabel, claim.GetComponentInChildren<TMPro.TMP_Text>().text);
+            Assert.AreEqual("CLAIM REWARDS", GameText.ClaimRewardsLabel, "UI doc S4's main button.");
+            Assert.AreEqual(GameText.Coins(coins), _ui.Hud.CoinsText, "Nothing is added before the tap.");
+            Assert.AreEqual(GameText.Energy(energy), _ui.Hud.EnergyText);
+            Assert.AreEqual(GameText.ResortValue(resortValue), _ui.Hud.ResortValueText);
+
+            WaveResult result = Game.LastWaveResult;
+            claim.onClick.Invoke();
+            yield return null;
+
+            Assert.AreEqual(GamePhase.AwaitingWave, Game.Phase);
+            Assert.IsFalse(_ui.WaveComplete.IsVisible);
+            Assert.AreEqual(GameText.Coins(coins + result.CoinsGain), _ui.Hud.CoinsText);
+            Assert.AreEqual(GameText.Energy(energy + result.TotalEnergyGain), _ui.Hud.EnergyText);
+            Assert.AreEqual(GameText.ResortValue(resortValue + result.TotalResortValueGain), _ui.Hud.ResortValueText);
         }
 
         [UnityTest]

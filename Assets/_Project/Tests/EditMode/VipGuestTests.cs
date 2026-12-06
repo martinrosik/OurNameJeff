@@ -166,6 +166,7 @@ namespace ResortEmpire.Tests
             game.StartWave();
             Assert.IsFalse(game.CurrentWave.HasVips);
             FinishWave(game);
+            Assert.IsTrue(game.ClaimRewards());
             Assert.IsNull(game.LastWaveResult.Vip);
             Assert.AreEqual(before + _config.resortValue.GetGain(game.LastWaveResult.Rating), game.ResortValue, "No penalty.");
         }
@@ -201,6 +202,7 @@ namespace ResortEmpire.Tests
             int value = game.ResortValue;
             int energy = game.Energy;
             FinishWave(game);
+            Assert.IsTrue(game.ClaimRewards());
 
             WaveResult result = game.LastWaveResult;
             Assert.IsNotNull(result.Vip);

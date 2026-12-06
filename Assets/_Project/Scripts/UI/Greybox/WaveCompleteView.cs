@@ -10,9 +10,9 @@ namespace ResortEmpire.UI
 {
     /// <summary>
     /// OUR-40 / UI doc S4 Wave Complete: a card in the middle of the dimmed screen once the wave is over.
-    /// One main button, Continue, returns to the island with the next wave's forecast.
+    /// OUR-29: one main button, CLAIM REWARDS, adds what the wave earned to the top bar and returns to the island with the
+    /// next wave's forecast. Nothing is added before the tap: the top bar still shows the old balances behind the card.
     /// After the last wave the same card says ALL WAVES PLAYED, and its button, Play Again, starts a new game.
-    /// Rewards and "What went well" join the card in a later sprint.
     /// Wave evaluation: the card shows the rating as five stars in an arc (plus PERFECT! for a Perfect wave), then
     /// the Wave Satisfaction % and Guests served, one row each. Under them one strip shows what the wave earned, side by
     /// side: Coins ("+352"), Energy ("+3") and Resort Value ("+100", "+0" after a weak wave). One strip instead of a row
@@ -36,7 +36,7 @@ namespace ResortEmpire.UI
         private const float RewardHeight = 36f;
         private const float RewardGap = 8f;
 
-        // Below the last row: the gap, the Continue button and the bottom margin.
+        // Below the last row: the gap, the Claim Rewards button and the bottom margin.
         private const float ButtonArea = 72f;
 
         private readonly GreyboxUI _owner;
@@ -93,7 +93,7 @@ namespace ResortEmpire.UI
             _needsWorkerLine = new BreakdownLine("NeedsWorkerLine", card.transform, ResultIconArt.Warning, GreyboxPalette.NeedInProgress);
             _needsCapacityLine = new BreakdownLine("NeedsCapacityLine", card.transform, ResultIconArt.Warning, GreyboxPalette.NeedInProgress);
 
-            _continue = UIFactory.Button("ContinueButton", card.transform, GameText.ContinueLabel, GreyboxPalette.Primary, Color.white, 17, OnButton);
+            _continue = UIFactory.Button("ContinueButton", card.transform, GameText.ClaimRewardsLabel, GreyboxPalette.Primary, Color.white, 17, OnButton);
             ((RectTransform)_continue.transform).At(bottom, bottom, new Vector2(0f, 12f), new Vector2(240f, 46f));
 
             _root.SetActive(false);
@@ -117,6 +117,8 @@ namespace ResortEmpire.UI
         public string WentGreatText => _wentGreatLine.Text;
         public string NeedsWorkerText => _needsWorkerLine.Text;
         public string NeedsCapacityText => _needsCapacityLine.Text;
+
+        /// <summary>The card's one main button: CLAIM REWARDS, PLAY AGAIN after the last wave, or the tutorial's own label.</summary>
         public Button ContinueButton => _continue;
 
         /// <summary>Tutorial: the card, and the rating stars on it, for the bubble that explains them.</summary>
@@ -140,7 +142,7 @@ namespace ResortEmpire.UI
         private void ShowWaveComplete(ResortGame game, WaveResult result)
         {
             _title.text = GameText.WaveCompleteTitle(result.WaveNumber);
-            _continue.SetLabel(_owner.ContinueLabelOverride ?? GameText.ContinueLabel);
+            _continue.SetLabel(_owner.ContinueLabelOverride ?? GameText.ClaimRewardsLabel);
 
             // Perfect is a sixth tier above five stars: it shows all five plus the PERFECT! label.
             int earnedStars = Math.Min((int)result.Rating, RatingStarsView.StarCount);
@@ -252,7 +254,7 @@ namespace ResortEmpire.UI
         private void OnButton()
         {
             if (_isAllWavesPlayed) _owner.PlayAgain();
-            else _owner.ContinueAfterWave();
+            else _owner.ClaimRewards();
         }
 
         /// <summary>One "label ... value" row of the card, e.g. "Guests served   12/12".</summary>
