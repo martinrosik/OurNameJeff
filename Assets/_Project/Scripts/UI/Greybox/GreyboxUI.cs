@@ -18,7 +18,8 @@ namespace ResortEmpire.UI
     /// VIP guests: <see cref="VipOfferView"/> lets the player accept or decline a VIP before the wave.
     /// Area unlock (S9): <see cref="AreaUnlockView"/> offers a new area after Wave Complete or from a construction site tap.
     /// Settings: a gear in the top-right corner opens <see cref="SettingsView"/> (sound, PLAY TUTORIAL AGAIN).
-    /// Tutorial: in the Tutorial scene, TutorialController hides the gear, draws its bubbles on a canvas of its own over
+    /// OUR-20: SHOP in the forecast panel opens <see cref="ShopView"/> (seat upgrades and Managers for Coins, between waves).
+    /// Tutorial: in the Tutorial scene, TutorialController hides the gear and the shop, draws its bubbles on a canvas of its own over
     /// this one, limits which buildings open and when Welcome Guests works, and swaps Wave Complete's Continue for
     /// START MY RESORT.
     /// UI reads game state and sends player intents; it never changes rules.
@@ -52,6 +53,7 @@ namespace ResortEmpire.UI
         private WaveCompleteView _waveComplete;
         private VipOfferView _vipOffer;
         private AreaUnlockView _areaUnlock;
+        private ShopView _shop;
         private IslandView _island;
 
         internal HudView Hud => _hud;
@@ -64,6 +66,7 @@ namespace ResortEmpire.UI
         internal WaveCompleteView WaveComplete => _waveComplete;
         internal VipOfferView VipOffer => _vipOffer;
         internal AreaUnlockView AreaUnlock => _areaUnlock;
+        internal ShopView Shop => _shop;
         internal ResortGame Game => _game;
 
         /// <summary>The area right of the island, below the top bar (forecast now; needs panel OUR-37 during the wave).</summary>
@@ -76,6 +79,9 @@ namespace ResortEmpire.UI
 
         /// <summary>Whether the settings gear shows. The Tutorial scene turns it off: SKIP TUTORIAL sits in that corner there.</summary>
         internal bool SettingsAvailable { get; set; } = true;
+
+        /// <summary>OUR-20: whether SHOP shows between waves. The Tutorial scene turns it off: its practice wave spends nothing.</summary>
+        internal bool ShopAvailable { get; set; } = true;
 
         /// <summary>Tutorial: the label and action that replace Claim Rewards on Wave Complete (null: the normal Claim Rewards).</summary>
         internal string ContinueLabelOverride { get; private set; }
@@ -121,7 +127,7 @@ namespace ResortEmpire.UI
         private void Update()
         {
             // OUR-45: a tap (released press) on a building, not on the UI, opens its Worker allocation sheet.
-            if (_game == null || _island == null || _workers.IsOpen || _settings.IsOpen || _vipOffer.IsVisible || _areaUnlock.IsVisible) return;
+            if (_game == null || _island == null || _workers.IsOpen || _settings.IsOpen || _shop.IsOpen || _vipOffer.IsVisible || _areaUnlock.IsVisible) return;
             Pointer pointer = Pointer.current;
             if (pointer == null || !pointer.press.wasReleasedThisFrame) return;
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
@@ -153,6 +159,7 @@ namespace ResortEmpire.UI
             _speedUp.Refresh(_game, _island);
             _stateToast.Refresh(_game);
             _workers.Refresh(_game);
+            _shop.Refresh(_game);
             _waveComplete.Refresh(_game);
             _vipOffer.Refresh(_game);
             _areaUnlock.Refresh(_game);
@@ -210,6 +217,7 @@ namespace ResortEmpire.UI
         {
             _game = game;
             _workers.Close();
+            _shop.Close();
         }
 
         private void Build()
@@ -249,6 +257,7 @@ namespace ResortEmpire.UI
             _stateToast = new StateToastView(_hud); // OUR-38 / OUR-39: in the top bar, over the status pill
             _settings = new SettingsView(this, safe, settingsIcon); // its menu moves to the front when it opens
             _workers = new WorkerAllocationView(this, safe); // last, so it draws over the HUD
+            _shop = new ShopView(this, safe, _hud); // OUR-20: its card opens under the top bar, so the Coins stay readable
             _waveComplete = new WaveCompleteView(this, canvasObject.transform); // on the canvas, so the dim also covers the notch area
             _vipOffer = new VipOfferView(this, canvasObject.transform); // VIP guests: accept or decline before the wave
             _areaUnlock = new AreaUnlockView(this, canvasObject.transform); // S9: last, so it draws over the VIP offer it comes before

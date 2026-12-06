@@ -116,7 +116,8 @@ namespace ResortEmpire.Core
         /// <summary>
         /// Coins (GDD §9, Build doc §4.8): what finished waves paid (<see cref="WaveResult.CoinsGain"/>), added when the
         /// player claims each wave's rewards (<see cref="ClaimRewards"/>). They only come from waves, never tick up over
-        /// time, and are spent between waves. Resort Value and Energy arrive with the same claim.
+        /// time, and are spent between waves: building upgrades, area unlocks and Managers. Resort Value and Energy arrive
+        /// with the same claim.
         /// </summary>
         public int Coins { get; private set; }
 
@@ -319,18 +320,36 @@ namespace ResortEmpire.Core
         /// </summary>
         public bool IsUnlockReached(BuildingId building)
         {
-            UnlockResult check = CheckUnlock(Config.GetBuilding(building));
-            return check == UnlockResult.Unlocked || check == UnlockResult.NotAllowedNow;
+            UnlockResult check = CheckUnlock(building);
+            return check == UnlockResult.Unlocked || check == UnlockResult.NotAllowedNow || check == UnlockResult.NotEnoughCoins;
         }
 
         /// <summary>Area unlock: whether <see cref="UnlockBuilding"/> would work on this building right now.</summary>
-        public bool CanUnlock(BuildingId building) => CheckUnlock(Config.GetBuilding(building)) == UnlockResult.Unlocked;
+        public bool CanUnlock(BuildingId building) => CheckUnlock(building) == UnlockResult.Unlocked;
+
+        /// <summary>
+        /// Area unlock (S9): whether the card may offer this building now: its wave is complete, it isn't unlocked yet, and
+        /// it's between waves. Coins don't matter here: a player who is short still sees the card, with the cost, what is
+        /// missing and UNLOCK greyed, so they know what they are saving for.
+        /// </summary>
+        public bool CanOfferUnlock(BuildingId building)
+        {
+            UnlockResult check = CheckUnlock(building);
+            return check == UnlockResult.Unlocked || check == UnlockResult.NotEnoughCoins;
+        }
+
+        /// <summary>Area unlock: what <see cref="UnlockBuilding"/> would do on this building right now, and why not.</summary>
+        public UnlockResult CheckUnlock(BuildingId building) => CheckUnlock(Config.GetBuilding(building));
+
+        /// <summary>Area unlock: the Coins the building's unlock costs (<see cref="BuildingDefinition.unlockCost"/>), 0 when free.</summary>
+        public int GetUnlockCost(BuildingId building) => Math.Max(0, Config.GetBuilding(building)?.unlockCost ?? 0);
 
         /// <summary>
         /// Area unlock (S9, Build doc §4.8): the building joins the island with <b>one new Worker</b> on it, so the player
         /// never waits for a second purchase. Its need spawns from the next wave on (until then it never does, WR9).
         /// Between waves only (AWAITING_WAVE, WR6): from the offer after Wave Complete, or from a construction site tap.
-        /// Free for now: the Coins cost comes once Coins exist.
+        /// Costs <see cref="BuildingDefinition.unlockCost"/> Coins (Build doc §4.8: Pool 1,200, Bungalows 2,500); without
+        /// enough nothing changes (<see cref="UnlockResult.NotEnoughCoins"/>).
         /// </summary>
         public UnlockResult UnlockBuilding(BuildingId building)
         {
@@ -338,6 +357,7 @@ namespace ResortEmpire.Core
             UnlockResult check = CheckUnlock(definition);
             if (check != UnlockResult.Unlocked) return check;
 
+            Coins -= GetUnlockCost(building);
             AddBuilding(definition, hasWorker: true);
             if (_unlockOffer == definition) _unlockOffer = null;
             BuildingUnlocked?.Invoke(building);
@@ -364,13 +384,15 @@ namespace ResortEmpire.Core
         /// <summary>
         /// Managers (GDD §7.2, Build doc §5): hires the building's Manager (its Chef, Bartender, ...). From then on the
         /// building serves <see cref="ManagerSettings.serviceMultiplier"/> times faster, with or without a Worker, in every
-        /// wave. One per building, between waves only (AWAITING_WAVE). Free for now: the Coins cost comes with Coins.
+        /// wave. One per building, between waves only (AWAITING_WAVE), for <see cref="ManagerSettings.hireCost"/> Coins
+        /// once (Build doc §5.3.2: e.g. 800); without enough nothing changes (<see cref="ManagerHireResult.NotEnoughCoins"/>).
         /// </summary>
         public ManagerHireResult HireManager(BuildingId building)
         {
             ManagerHireResult check = CheckHireManager(building);
             if (check != ManagerHireResult.Hired) return check;
 
+            Coins -= ManagerHireCost;
             GetBuilding(building).HasManager = true;
             ManagerHired?.Invoke(building);
             return ManagerHireResult.Hired;
@@ -391,7 +413,11 @@ namespace ResortEmpire.Core
             }
         }
 
-        private ManagerHireResult CheckHireManager(BuildingId building)
+        /// <summary>Managers: the Coins one Manager costs (<see cref="ManagerSettings.hireCost"/>), 0 when free.</summary>
+        public int ManagerHireCost => Math.Max(0, Config.managers?.hireCost ?? 0);
+
+        /// <summary>Managers: what <see cref="HireManager"/> would do on this building right now, and why not.</summary>
+        public ManagerHireResult CheckHireManager(BuildingId building)
         {
             BuildingDefinition definition = Config.GetBuilding(building);
             if (Config.managers == null || !Config.managers.enabled || definition == null || string.IsNullOrEmpty(definition.managerTitle))
@@ -403,7 +429,53 @@ namespace ResortEmpire.Core
             if (runtime == null) return ManagerHireResult.BuildingNotOnIsland;
             if (runtime.HasManager) return ManagerHireResult.AlreadyHired;
             if (Phase != GamePhase.AwaitingWave || !HasNextWave) return ManagerHireResult.NotAllowedNow;
+            if (Coins < ManagerHireCost) return ManagerHireResult.NotEnoughCoins;
             return ManagerHireResult.Hired;
+        }
+
+        /// <summary>Building upgrades: a building went up a level and has more seats now.</summary>
+        public event Action<BuildingId> BuildingUpgraded;
+
+        /// <summary>Building upgrades: whether <see cref="UpgradeBuilding"/> would work on this building right now.</summary>
+        public bool CanUpgrade(BuildingId building) => CheckUpgrade(building) == UpgradeResult.Upgraded;
+
+        /// <summary>
+        /// Building upgrades: the Coins the building's next level costs (<see cref="BuildingLevel.cost"/>: 500 for level 2,
+        /// 1,200 for level 3 in the prototype), or 0 when it isn't on the island or is at its top level.
+        /// </summary>
+        public int GetUpgradeCost(BuildingId building)
+        {
+            BuildingRuntime runtime = GetBuilding(building);
+            if (runtime == null || runtime.Level >= runtime.Definition.levels.Count) return 0;
+            return Math.Max(0, runtime.Definition.GetLevel(runtime.Level + 1).cost);
+        }
+
+        /// <summary>Building upgrades: what <see cref="UpgradeBuilding"/> would do on this building right now, and why not.</summary>
+        public UpgradeResult CheckUpgrade(BuildingId building)
+        {
+            BuildingRuntime runtime = GetBuilding(building);
+            if (runtime == null) return UpgradeResult.BuildingNotOnIsland;
+            if (runtime.Level >= runtime.Definition.levels.Count) return UpgradeResult.MaxLevel;
+            if (Phase != GamePhase.AwaitingWave || !HasNextWave) return UpgradeResult.NotAllowedNow; // never during a wave (WR6)
+            if (Coins < GetUpgradeCost(building)) return UpgradeResult.NotEnoughCoins;
+            return UpgradeResult.Upgraded;
+        }
+
+        /// <summary>
+        /// Building upgrades (UI doc S5, Build doc §4.8): the building goes up one level and gets that level's seats
+        /// (3 → 5 → 7 in the prototype), for the level's cost in Coins. Seats only: no speed (that is Energy) and no Resort
+        /// Value (the docs give no number). Between waves only (AWAITING_WAVE, WR6), so a wave never changes size while it
+        /// runs; the next wave gets the new seats. Without enough Coins nothing changes (<see cref="UpgradeResult.NotEnoughCoins"/>).
+        /// </summary>
+        public UpgradeResult UpgradeBuilding(BuildingId building)
+        {
+            UpgradeResult check = CheckUpgrade(building);
+            if (check != UpgradeResult.Upgraded) return check;
+
+            Coins -= GetUpgradeCost(building);
+            GetBuilding(building).Level++;
+            BuildingUpgraded?.Invoke(building);
+            return UpgradeResult.Upgraded;
         }
 
         /// <summary>Managers: the service speed factor of a building (the multiplier with a Manager, 1 without).</summary>
@@ -416,6 +488,7 @@ namespace ResortEmpire.Core
             if (IsOnIsland(definition.building)) return UnlockResult.AlreadyOnIsland;
             if (CompletedWaves < definition.unlockAfterWave) return UnlockResult.NotReachedYet;
             if (Phase != GamePhase.AwaitingWave || !HasNextWave) return UnlockResult.NotAllowedNow; // between waves only (WR6)
+            if (Coins < Math.Max(0, definition.unlockCost)) return UnlockResult.NotEnoughCoins;
             return UnlockResult.Unlocked;
         }
 

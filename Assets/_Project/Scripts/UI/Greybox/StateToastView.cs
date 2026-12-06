@@ -15,6 +15,7 @@ namespace ResortEmpire.UI
     /// </list>
     /// Area unlock (S9): green "Pool is open! +1 Worker" once a building is unlocked.
     /// Managers: gold "Chef hired! Restaurant 1.2x faster" once a Manager is hired.
+    /// OUR-20 Shop: green "Restaurant upgraded: 5 seats" once a building goes up a level.
     /// It sits in the top bar over the status pill, fades after a few seconds. Never a countdown or a satisfaction number
     /// (Build doc §4.4).
     /// </summary>
@@ -36,6 +37,7 @@ namespace ResortEmpire.UI
         private readonly Dictionary<NeedId, NeedState> _lastStates = new Dictionary<NeedId, NeedState>();
         private readonly HashSet<BuildingId> _knownBuildings = new HashSet<BuildingId>();
         private readonly HashSet<BuildingId> _knownManagers = new HashSet<BuildingId>();
+        private readonly Dictionary<BuildingId, int> _knownLevels = new Dictionary<BuildingId, int>();
         private ResortGame _game;
         private WaveSimulation _vipAnnounced;
         private float _age = float.MaxValue;
@@ -77,10 +79,12 @@ namespace ResortEmpire.UI
                 _lastStates.Clear();
                 _knownBuildings.Clear();
                 _knownManagers.Clear();
+                _knownLevels.Clear();
                 foreach (BuildingRuntime building in game.Buildings)
                 {
                     _knownBuildings.Add(building.Id);
                     if (building.HasManager) _knownManagers.Add(building.Id);
+                    _knownLevels[building.Id] = building.Level;
                 }
                 Hide();
             }
@@ -98,6 +102,14 @@ namespace ResortEmpire.UI
                 {
                     Show(GameText.ManagerHired(building, game.Config.managers), string.Empty, GreyboxPalette.StarEarnedOutline);
                 }
+
+                // OUR-20 Shop: a level above the one seen a frame ago was just bought (a new building starts where it is).
+                if (_knownLevels.TryGetValue(building.Id, out int knownLevel) && building.Level > knownLevel)
+                {
+                    Show(GameText.Upgraded(building), string.Empty, GreyboxPalette.WorkerOn);
+                }
+
+                _knownLevels[building.Id] = building.Level;
 
                 NeedState state = game.GetNeedState(building.Need);
                 _lastStates.TryGetValue(building.Need, out NeedState last);

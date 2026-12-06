@@ -61,6 +61,7 @@ namespace ResortEmpire.UI
         private void Start()
         {
             ui.SettingsAvailable = false; // SKIP TUTORIAL takes that corner here
+            ui.ShopAvailable = false; // the practice wave spends nothing
 
             // Replayed from the settings: the player's own game waits in ParkedGame, and the way out leads back to it.
             _isReplay = ParkedGame.HasGame;

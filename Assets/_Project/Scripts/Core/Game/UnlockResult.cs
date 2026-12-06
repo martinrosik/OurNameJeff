@@ -17,5 +17,8 @@ namespace ResortEmpire.Core
 
         /// <summary>Not between waves (WR6): only in AWAITING_WAVE, before the next wave starts.</summary>
         NotAllowedNow = 4,
+
+        /// <summary>Everything else is ready, but the player has fewer Coins than <see cref="BuildingDefinition.unlockCost"/>.</summary>
+        NotEnoughCoins = 5,
     }
 }

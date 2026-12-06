@@ -33,9 +33,8 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
 - **Coins**: every finished wave pays units served × 16 × its rating's multiplier (1★ 0.4 · 2★ 0.6 · 3★ 0.8 · 4★ 1.0 ·
   5★ 1.2 · Perfect 1.3, Build doc §4.8), the Sudden rush's and VIPs' units included. A new game starts at 0. Shown in
   the top bar left of Energy, and on Wave Complete in a rewards strip beside Energy and Resort Value. Added when the
-  player taps **CLAIM REWARDS**, together with those two; never during a wave (no passive income). Nothing spends them
-  yet. Numbers in
-  `CoinsSettings` (config `coins`), tests in `CoinsTests`. The status pill and the state toast share the top bar's left
+  player taps **CLAIM REWARDS**, together with those two; never during a wave (no passive income). Spent between waves
+  in the Shop, on area unlocks and on Managers (see **OUR-20 Shop**). Numbers in `CoinsSettings` (config `coins`), tests in `CoinsTests`. The status pill and the state toast share the top bar's left
   part up to the Coins pill (`HudView.StatusAreaWidth`): the toast shows over the status pill, and on a narrow screen
   (16:9) both shrink so nothing runs under a currency pill.
 - **OUR-29 Claim Rewards**: Wave Complete shows what the wave earned (Coins, Energy, Resort Value, the VIPs' on top),
@@ -55,12 +54,14 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
   every wave once the buildings are upgraded, and in waves 1–5 at level 1.
 - **Area unlock (S9)**: the Pool (Relax) after wave 3 and the Bungalows (Ocean View) after wave 6 (`unlockAfterWave`
   in the config's buildings; 0 = on the island from the start). Right after that wave a card offers it before the next
-  one (`ResortGame.UnlockOffer`, `AreaUnlockView`): "Adds: Relax demand · Includes: 1 Worker · Cost: Free" with UNLOCK /
-  LATER. Unlocking adds the building with **one new Worker** on it, so there is still one Worker fewer than buildings,
+  one (`ResortGame.UnlockOffer`, `AreaUnlockView`): "Adds: Relax demand · Includes: 1 Worker · Cost: 1,200 Coins" with
+  UNLOCK / LATER. Unlocking adds the building with **one new Worker** on it, so there is still one Worker fewer than buildings,
   and its need joins the next waves. LATER (or Welcome Guests without an answer) leaves a grey construction site on the
   island; a tap on it offers the unlock again. Between waves only (WR6). An area that isn't unlocked never spawns its
-  need (WR9). **Free for now**: the Coins cost (Build doc 1,200 / 2,500) comes with Coins, in `CheckUnlock` and the
-  card's cost line. The Upgrade phase stays unused, so tests that play many waves are not stopped by the offer.
+  need (WR9). It costs `unlockCost` Coins (the config's buildings: Pool 1,200, Bungalows 2,500, Build doc §4.8). A
+  player who is short still gets the card, with "Missing: 400 Coins" on the cost line and UNLOCK greyed
+  (`UnlockResult.NotEnoughCoins`: `CanOfferUnlock` opens the card, `CanUnlock` allows the tap); LATER and the
+  construction site work as before. The Upgrade phase stays unused, so tests that play many waves are not stopped by the offer.
   Right after the unlock the new building's **W** badge blinks and pulses for 4 s with a green "New Worker!" under its
   name (`BuildingView.ShowNewWorker`), and a toast says "Pool is open! +1 Worker". Moving that Worker away ends the
   blink early.
@@ -69,8 +70,18 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
   the building serve `managers.serviceMultiplier` times faster (Build doc manager_multiplier ×1.2), with or without a
   Worker, in every wave, stacking with Speed Up. Never a requirement, one per building, stays put when Workers move.
   The island shows a gold **M** badge, forecast and needs panel add "+ Chef", and a toast says "Chef hired!". Off in
-  the tutorial. Managers are MVP in the Build doc; the team pulled them in as a sprint ticket. **Free for now**: the
-  Coins cost (UI doc S5 e.g. 800) comes with Coins, in `ResortGame.CheckHireManager` and `GameText.HireManagerOption`.
+  the tutorial. Managers are MVP in the Build doc; the team pulled them in as a sprint ticket. Hiring costs
+  `managers.hireCost` Coins (UI doc S5 e.g. 800); short of Coins the sheet still shows HIRE CHEF, greyed, with
+  "Missing: 500 Coins" (`ManagerHireResult.NotEnoughCoins`). The Shop offers the same hire.
+- **OUR-20 Shop**: where the Coins are spent, between waves only (WR6). **SHOP** in the forecast panel opens a card
+  (`ShopView`) with one row per building on the island: **UPGRADE TO 5 SEATS** for the next level's price (`cost` in
+  the config's building `levels`: 3 → 5 → 7 seats for 500 / 1,200 Coins, Build doc upgrade_cost) or MAX LEVEL, and
+  **HIRE CHEF**. Short of Coins a button stays, greyed, with "Missing: 200 Coins". An upgrade
+  (`ResortGame.UpgradeBuilding`, `UpgradeResult`) adds seats only: no speed (that is Energy) and no Resort Value (the
+  docs give no number). The seat squares grow at once, a toast says "Restaurant upgraded: 5 seats", and the next wave
+  seats more guests at a time. The card opens under the top bar, so the Coins pill changes in view; the wave closes
+  it; the Tutorial scene hides SHOP (`GreyboxUI.ShopAvailable`). Coins only, no real money: the UI doc keeps
+  "Shop / IAP" out of the prototype (design-conflicts row 14). Tests in `ShopTests` and `ShopScreenTests`.
 - **Settings**: a gear in the top-right corner with Sound ON/OFF and PLAY TUTORIAL AGAIN (see [Greybox](#greybox))
 
 **When working on a ticket, read its guide in [tasks/](tasks/README.md) first.** It holds the Build-doc rules,

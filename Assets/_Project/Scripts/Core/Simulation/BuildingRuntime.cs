@@ -16,7 +16,7 @@ namespace ResortEmpire.Core
         public BuildingId Id => Definition.building;
         public NeedId Need => Definition.need;
 
-        /// <summary>1-based level. Upgrades (later sprint) raise it.</summary>
+        /// <summary>1-based level. <see cref="ResortGame.UpgradeBuilding"/> raises it between waves.</summary>
         public int Level { get; internal set; }
 
         /// <summary>

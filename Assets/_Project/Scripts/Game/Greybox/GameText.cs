@@ -179,12 +179,15 @@ namespace ResortEmpire.Game
         public static string ManagerSuffix(BuildingRuntime building) =>
             building != null && building.HasManager ? $" + {building.ManagerTitle}" : string.Empty;
 
-        // Managers (GDD §7.2, UI doc S5 "Hire Bartender — 800 Coins · Beach Bar service ×1.2"). Free until Coins exist.
+        // Managers (GDD §7.2, UI doc S5 "Hire Bartender — 800 Coins · Beach Bar service ×1.2").
         public const string ManagerBadge = "M";
 
-        /// <summary>The hire button on a building's sheet: "HIRE CHEF" over "Free · Restaurant serves 1.2x faster".</summary>
-        public static string HireManagerOption(BuildingRuntime building, ManagerSettings managers) =>
-            $"HIRE {building.ManagerTitle.ToUpperInvariant()}\n<size=75%>Free · {building.Definition.displayName} serves {Multiplier(managers.serviceMultiplier)} faster, with or without a Worker</size>";
+        /// <summary>
+        /// The hire button on a building's sheet: "HIRE CHEF" over "800 Coins · Restaurant serves 1.2x faster, ...", or
+        /// "Missing: 300 Coins · ..." when the player is short (the button is greyed then).
+        /// </summary>
+        public static string HireManagerOption(BuildingRuntime building, ManagerSettings managers, int cost, int coins) =>
+            $"HIRE {building.ManagerTitle.ToUpperInvariant()}\n<size=75%>{Price(cost, coins)} · {building.Definition.displayName} serves {Multiplier(managers.serviceMultiplier)} faster, with or without a Worker</size>";
 
         /// <summary>The sheet's line once hired: "Chef hired: Restaurant serves 1.2x faster."</summary>
         public static string ManagerWorksHere(BuildingRuntime building, ManagerSettings managers) =>
@@ -309,6 +312,49 @@ namespace ResortEmpire.Game
         /// <summary>"+352". Never "+0" after a wave with guests: even 1 star pays.</summary>
         public static string CoinsGain(WaveResult result) => $"+{Coins(result.CoinsGain)}";
 
+        /// <summary>
+        /// A price for the player's balance (UI doc S5): "500 Coins" when they have enough, "Missing: 300 Coins" when they
+        /// are short, "Free" for 0.
+        /// </summary>
+        public static string Price(int cost, int coins) =>
+            cost <= 0 ? "Free" : coins >= cost ? $"{Coins(cost)} Coins" : Missing(cost - coins);
+
+        /// <summary>UI doc S5's "not affordable" state: "Missing: 400 Coins".</summary>
+        public static string Missing(int coinsShort) => $"Missing: {Coins(coinsShort)} Coins";
+
+        // Shop (OUR-20): spending Coins between waves on seats (UI doc S5: 3 to 5 to 7 seats, the price, "Missing: 400
+        // Coins") and on Managers (Build doc §5.3.2: one decision from one wallet).
+        public const string ShopLabel = "SHOP";
+        public const string ShopTitle = "SHOP";
+        public const string ShopNote = "Between waves: more seats, or a Manager for faster service.";
+        public const string MaxLevelLabel = "MAX LEVEL";
+
+        public static string ShopBalance(int coins) => $"You have {Coins(coins)} Coins";
+
+        /// <summary>Under a building's name in the Shop: "3 seats", or "3 seats + Chef" once its Manager works there.</summary>
+        public static string ShopSeats(BuildingRuntime building) => $"{building.Seats} seats{ManagerSuffix(building)}";
+
+        /// <summary>The Shop's upgrade button: "UPGRADE TO 5 SEATS" over "500 Coins" (or "Missing: ..."); "MAX LEVEL" at the top.</summary>
+        public static string ShopUpgrade(BuildingRuntime building, int cost, int coins)
+        {
+            if (building.Level >= building.Definition.levels.Count) return $"{MaxLevelLabel}\n<size=75%>{building.Seats} seats</size>";
+            int nextSeats = building.Definition.GetLevel(building.Level + 1).seats;
+            return $"UPGRADE TO {nextSeats} SEATS\n<size=75%>{Price(cost, coins)}</size>";
+        }
+
+        /// <summary>The Shop's Manager button: "HIRE CHEF" over "800 Coins · 1.2x faster"; "CHEF HIRED" once hired.</summary>
+        public static string ShopManager(BuildingRuntime building, ManagerSettings managers, int cost, int coins)
+        {
+            string title = building.ManagerTitle.ToUpperInvariant();
+            string faster = $"{Multiplier(managers.serviceMultiplier)} faster";
+            return building.HasManager
+                ? $"{title} HIRED\n<size=75%>{faster}</size>"
+                : $"HIRE {title}\n<size=75%>{Price(cost, coins)} · {faster}</size>";
+        }
+
+        /// <summary>Toast after an upgrade: "Restaurant upgraded: 5 seats".</summary>
+        public static string Upgraded(BuildingRuntime building) => $"{building.Definition.displayName} upgraded: {building.Seats} seats";
+
         // Resort Value: the status number in the top bar, and what a wave added on Wave Complete.
         public const string ResortValueLabel = "Resort Value";
 
@@ -337,12 +383,16 @@ namespace ResortEmpire.Game
             $"FASTER {Math.Max(1, (int)Math.Ceiling(secondsLeft - 1e-6))} s";
 
         // Area unlock (UI doc S9): "New Area Available: Pool · Adds: Relax demand · Includes: 1 Worker · Cost: ... · [Unlock]".
-        // Free until Coins exist; the cost line then shows the Coins (Build doc §4.8: 1,200 / 2,500).
+        // The cost line shows the Coins (Build doc §4.8: 1,200 / 2,500), and what is missing when the player is short.
         public const string UnlockBadge = "NEW AREA";
         public const string UnlockLabel = "UNLOCK";
         public const string UnlockLaterLabel = "LATER";
         public const string UnlockIncludesWorker = "Includes: 1 Worker";
         public const string UnlockCostFree = "Cost: Free";
+
+        /// <summary>"Cost: 1,200 Coins", or "Cost: 1,200 Coins · Missing: 400 Coins" when short; "Cost: Free" for 0.</summary>
+        public static string UnlockCost(int cost, int coins) =>
+            cost <= 0 ? UnlockCostFree : coins >= cost ? $"Cost: {Coins(cost)} Coins" : $"Cost: {Coins(cost)} Coins · {Missing(cost - coins)}";
         public const string UnlockLaterNote = "Later: tap the construction site on the island.";
         public const string ConstructionSiteLabel = "Tap to unlock";
 

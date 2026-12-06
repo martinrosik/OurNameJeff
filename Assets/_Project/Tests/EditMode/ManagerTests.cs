@@ -8,10 +8,12 @@ namespace ResortEmpire.Tests
 {
     /// <summary>
     /// Managers (GDD §7.2, Build doc §5): one named specialist per building that multiplies its service speed
-    /// (manager_multiplier ×1.2), with or without a Worker. Never a requirement. Hired between waves only, free for now.
+    /// (manager_multiplier ×1.2), with or without a Worker. Never a requirement. Hired between waves only, for Coins.
     /// </summary>
     public class ManagerTests
     {
+        private const int PlentyOfCoins = 100_000;
+
         private GameConfig _config;
 
         [SetUp]
@@ -21,6 +23,7 @@ namespace ResortEmpire.Tests
             _config.wave.incomingDuration = 0f; // skip the boat so Tick(t) is wave time t
             _config.wave.suddenRushEnabled = false;
             _config.vip.enabled = false;
+            _config.coins.startingCoins = PlentyOfCoins; // these tests are about hiring, not saving up: prices are in ShopTests
         }
 
         [TearDown]
@@ -67,7 +70,7 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
-        public void HiringAManagerPutsItOnTheBuildingForFree()
+        public void HiringAManagerPutsItOnTheBuildingForItsCost()
         {
             var game = new ResortGame(_config);
             int energy = game.Energy;
@@ -80,7 +83,8 @@ namespace ResortEmpire.Tests
             Assert.AreEqual("Chef", game.GetBuilding(BuildingId.Restaurant).ManagerTitle);
             Assert.AreEqual(1, game.ManagerCount);
             CollectionAssert.AreEqual(new[] { BuildingId.Restaurant }, hired);
-            Assert.AreEqual(energy, game.Energy, "Free for now: nothing is spent.");
+            Assert.AreEqual(PlentyOfCoins - _config.managers.hireCost, game.Coins, "Paid in Coins (UI doc S5: 800).");
+            Assert.AreEqual(energy, game.Energy, "Never Energy.");
             Assert.AreEqual(2, game.WorkerCount, "A Manager is not a Worker.");
             Assert.AreEqual(ManagerHireResult.AlreadyHired, game.HireManager(BuildingId.Restaurant), "One per building.");
         }

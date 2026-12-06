@@ -47,6 +47,7 @@ namespace ResortEmpire.Core
             if (config.breakdown == null) errors.Add("Wave Complete breakdown settings are missing.");
             if (config.managers == null) errors.Add("Manager settings are missing.");
             else if (config.managers.serviceMultiplier < 1f) errors.Add($"Managers: serviceMultiplier must be 1 or more (is {config.managers.serviceMultiplier}): a Manager never slows a building down.");
+            if (config.managers != null && config.managers.hireCost < 0) errors.Add($"Managers: hireCost must be 0 (free) or more (is {config.managers.hireCost}).");
             ValidateNeeds(config, errors);
             ValidateBuildings(config, errors);
 
@@ -264,7 +265,13 @@ namespace ResortEmpire.Core
                 {
                     if (b.levels[i].seats < 1) errors.Add($"Building {b.building} level {i + 1} needs at least 1 seat.");
                     if (i > 0 && b.levels[i].seats < b.levels[i - 1].seats) errors.Add($"Building {b.building}: seats must not drop at level {i + 1}.");
+                    if (b.levels[i].cost < 0) errors.Add($"Building {b.building} level {i + 1}: cost must be 0 (free) or more (is {b.levels[i].cost}).");
                 }
+
+                // Every building starts at level 1, so nobody ever pays for it: a cost there would only mislead.
+                if (b.levels[0].cost != 0) errors.Add($"Building {b.building} level 1: cost must be 0, every building starts at level 1 (is {b.levels[0].cost}).");
+                if (b.unlockCost < 0) errors.Add($"Building {b.building}: unlockCost must be 0 (free) or more (is {b.unlockCost}).");
+                if (b.IsOnIslandAtStart && b.unlockCost != 0) errors.Add($"Building {b.building} is on the island from the start, so its unlockCost must be 0 (is {b.unlockCost}).");
 
                 if (b.unlockAfterWave < 0) errors.Add($"Building {b.building}: unlockAfterWave must be 0 (on the island from the start) or more (is {b.unlockAfterWave}).");
 

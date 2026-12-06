@@ -294,8 +294,9 @@ namespace ResortEmpire.Game
         {
             body.color = GreyboxPalette.ConstructionSite;
             nameLabel.text = GameText.Building(game, building);
-            // "Tap to unlock" only between waves (WR6); during a wave it's just a site.
-            bool tappable = game.CanUnlock(building);
+            // "Tap to unlock" only between waves (WR6); during a wave it's just a site. Short of Coins it still opens the
+            // card, which shows what is missing.
+            bool tappable = game.CanOfferUnlock(building);
             statusLabel.text = tappable ? GameText.ConstructionSiteLabel : string.Empty;
             statusLabel.color = GreyboxPalette.Primary;
             if (statusBacking != null) statusBacking.enabled = tappable;
