@@ -25,6 +25,9 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
 - **OUR-37, OUR-38, OUR-39**: Wave Needs Panel with "queue growing" and "catching up"
 - **OUR-45**: moving Workers
 - **OUR-40** and the wave evaluation: Wave Complete with rating stars, Wave Satisfaction % and Guests served
+- **OUR-30**: Wave Complete breaks the result down ("What went well / Needs improvement") and ends with the motivation
+  for the next upgrade, "Next upgrade: more seats at the Restaurant", for the need that was in BOTTLENECK longest
+  (Build doc AC6, `WaveBreakdown.UpgradeNeed`). No line when no need was in BOTTLENECK: then a Worker, not seats, is the fix
 - **Wave difficulty**: every wave is harder than the one before it (`WaveProgression`)
 - **Tutorial**: a practice wave with speech bubbles in `Tutorial.unity`, then the real game (see [Tutorial](#tutorial))
 - **Guest mood bubbles**: a guest walking out of a building shows a smile, flat face or frown for 2 s, from its delay

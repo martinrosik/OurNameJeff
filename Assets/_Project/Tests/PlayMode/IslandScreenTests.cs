@@ -852,6 +852,7 @@ namespace ResortEmpire.Tests
             Assert.AreEqual("Rooms, Drinks & Food went great!", _ui.WaveComplete.WentGreatText);
             Assert.AreEqual(string.Empty, _ui.WaveComplete.NeedsWorkerText, "Only the lines that apply.");
             Assert.AreEqual(string.Empty, _ui.WaveComplete.NeedsCapacityText);
+            Assert.AreEqual(string.Empty, _ui.WaveComplete.NextUpgradeText, "OUR-30: no building was overloaded.");
             Assert.IsTrue(_ui.WaveComplete.StarsVisible);
             Assert.AreEqual(5, _ui.WaveComplete.EarnedStars, "Nobody was delayed in wave 1: Perfect shows all five stars.");
             Assert.IsTrue(_ui.WaveComplete.PerfectVisible, "PERFECT! tells Perfect apart from five stars.");
@@ -899,6 +900,7 @@ namespace ResortEmpire.Tests
                 Assert.AreEqual((int)result.Rating, _ui.WaveComplete.EarnedStars, "One gold star per tier reached, the rest grey.");
                 Assert.IsFalse(_ui.WaveComplete.PerfectVisible);
                 Assert.AreEqual("WAVE 1 COMPLETE", _ui.WaveComplete.TitleText, "Calm tone: the wave still completes.");
+                Assert.AreEqual("Next upgrade: more seats at the Restaurant", _ui.WaveComplete.NextUpgradeText, "OUR-30: the longest bottleneck.");
             }
             finally
             {

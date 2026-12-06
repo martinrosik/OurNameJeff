@@ -18,6 +18,7 @@ namespace ResortEmpire.UI
     /// "+0" after a weak wave). Energy: the row under it says how much Energy the wave earned ("+3").
     /// Wave evaluation details: under the stars a PERFORMANCE part with colored Guests served and Wave Satisfaction, then
     /// icon lines "What went well / Needs improvement" from <see cref="WaveBreakdown"/>, only the ones that apply.
+    /// OUR-30: a last line motivates the next upgrade, more seats at the building that was in BOTTLENECK longest (AC6).
     /// </summary>
     internal sealed class WaveCompleteView
     {
@@ -52,6 +53,7 @@ namespace ResortEmpire.UI
         private readonly BreakdownLine _wentGreatLine;
         private readonly BreakdownLine _needsWorkerLine;
         private readonly BreakdownLine _needsCapacityLine;
+        private readonly BreakdownLine _nextUpgradeLine;
         private readonly Button _continue;
         private bool _isAllWavesPlayed;
 
@@ -87,6 +89,7 @@ namespace ResortEmpire.UI
             _wentGreatLine = new BreakdownLine("WentGreatLine", card.transform, ResultIconArt.Check, GreyboxPalette.NeedGood);
             _needsWorkerLine = new BreakdownLine("NeedsWorkerLine", card.transform, ResultIconArt.Warning, GreyboxPalette.NeedInProgress);
             _needsCapacityLine = new BreakdownLine("NeedsCapacityLine", card.transform, ResultIconArt.Warning, GreyboxPalette.NeedInProgress);
+            _nextUpgradeLine = new BreakdownLine("NextUpgradeLine", card.transform, ResultIconArt.Upgrade, GreyboxPalette.Primary);
 
             _continue = UIFactory.Button("ContinueButton", card.transform, GameText.ContinueLabel, GreyboxPalette.Primary, Color.white, 17, OnButton);
             ((RectTransform)_continue.transform).At(bottom, bottom, new Vector2(0f, 12f), new Vector2(240f, 46f));
@@ -111,6 +114,7 @@ namespace ResortEmpire.UI
         public string WentGreatText => _wentGreatLine.Text;
         public string NeedsWorkerText => _needsWorkerLine.Text;
         public string NeedsCapacityText => _needsCapacityLine.Text;
+        public string NextUpgradeText => _nextUpgradeLine.Text;
         public Button ContinueButton => _continue;
 
         /// <summary>Tutorial: the card, and the rating stars on it, for the bubble that explains them.</summary>
@@ -161,6 +165,7 @@ namespace ResortEmpire.UI
             y = _wentGreatLine.Place(breakdown.WentGreat.Count > 0 ? GameText.WentGreat(game, breakdown.WentGreat) : null, y);
             y = _needsWorkerLine.Place(breakdown.NeedsWorker.Count > 0 ? GameText.NeedsWorker(game, breakdown.NeedsWorker) : null, y);
             y = _needsCapacityLine.Place(breakdown.NeedsCapacity.Count > 0 ? GameText.NeedsCapacity(game, breakdown.NeedsCapacity) : null, y);
+            y = _nextUpgradeLine.Place(breakdown.UpgradeNeed is NeedId upgradeNeed ? GameText.NextUpgrade(game, upgradeNeed) : null, y);
             _card.sizeDelta = new Vector2(CardWidth, y + ButtonArea);
         }
 
@@ -179,6 +184,7 @@ namespace ResortEmpire.UI
             _wentGreatLine.Place(null, y);
             _needsWorkerLine.Place(null, y);
             _needsCapacityLine.Place(null, y);
+            _nextUpgradeLine.Place(null, y);
             _card.sizeDelta = new Vector2(CardWidth, y + ButtonArea);
         }
 
