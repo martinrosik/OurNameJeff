@@ -369,10 +369,16 @@ namespace ResortEmpire.Game
         public const string UpgradeLaterLabel = "LATER";
         public const string UpgradeBeforeLabel = "NOW";
         public const string UpgradeAfterLabel = "AFTER UPGRADE";
-        public const string UpgradeComingSoonNote = "Upgrades are coming soon.";
 
         /// <summary>"Upgrade the Restaurant".</summary>
         public static string UpgradeSuggestionTitle(ResortGame game, BuildingId building) => $"Upgrade the {Building(game, building)}";
+
+        /// <summary>OUR-53: "Cost: 500 Coins (free for now)". The Build doc price, not charged until Coins exist (OUR-19).</summary>
+        public static string UpgradeCost(BuildingRuntime building) =>
+            $"Cost: {building.NextLevelCost.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} Coins (free for now)";
+
+        /// <summary>OUR-53: toast in the top bar once it's upgraded, "Restaurant upgraded! 5 seats".</summary>
+        public static string Upgraded(ResortGame game, BuildingRuntime building) => $"{Building(game, building.Id)} upgraded! {Seats(building.Seats)}";
 
         /// <summary>OUR-52: one side of the S5 before/after, "3 seats" or "1 seat".</summary>
         public static string Seats(int seats) => seats == 1 ? "1 seat" : $"{seats} seats";

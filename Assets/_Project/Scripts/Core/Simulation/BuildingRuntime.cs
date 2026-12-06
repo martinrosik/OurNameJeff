@@ -16,7 +16,7 @@ namespace ResortEmpire.Core
         public BuildingId Id => Definition.building;
         public NeedId Need => Definition.need;
 
-        /// <summary>1-based level. Upgrades (later sprint) raise it.</summary>
+        /// <summary>1-based level. OUR-53: <see cref="ResortGame.UpgradeBuilding"/> raises it between waves.</summary>
         public int Level { get; internal set; }
 
         /// <summary>
@@ -39,5 +39,8 @@ namespace ResortEmpire.Core
 
         /// <summary>OUR-52: seats after the next upgrade (S5 before/after); the current seats when there is no higher level.</summary>
         public int NextLevelSeats => Definition.GetLevel(Level + 1).seats;
+
+        /// <summary>OUR-53: Coins the next upgrade costs (shown, not charged until Coins exist); 0 when there is no higher level.</summary>
+        public int NextLevelCost => HasNextLevel ? Definition.GetLevel(Level + 1).upgradeCost : 0;
     }
 }

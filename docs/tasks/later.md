@@ -33,8 +33,8 @@ the forecast doesn't show it.
 
 - **Upgrades**: seats 3 → 5 → 7 (the level data already exists in the config), costing 500 / 1,200 Coins.
   **Only between waves** (WR6). S5 suggests the building that was overloaded longest (AC6): the card is built
-  (OUR-51, `UpgradeSuggestionView`), with the seats before/after (OUR-52); its UPGRADE NOW button only closes it
-  until upgrades exist (OUR-53).
+  (OUR-51, `UpgradeSuggestionView`), with the seats before/after (OUR-52), and UPGRADE NOW raises the seats
+  (OUR-53). Still missing: paying the cost in Coins (OUR-19), see docs/development.md "OUR-53".
 - **Unlocks**: built (see docs/development.md "Area unlock"), but **free**. Still missing: the Coins cost, Pool 1,200
   and Bungalows 2,500 (Build doc §4.8). Whoever adds Coins: put the cost into `BuildingDefinition`, refuse the unlock
   in `ResortGame.CheckUnlock` without enough Coins (a new `UnlockResult`), spend them in `UnlockBuilding`, and show

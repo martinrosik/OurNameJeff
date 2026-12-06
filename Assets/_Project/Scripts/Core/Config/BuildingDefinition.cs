@@ -31,7 +31,7 @@ namespace ResortEmpire.Core
         /// <summary>Area unlock: on the island from the start (not unlocked later).</summary>
         public bool IsOnIslandAtStart => unlockAfterWave <= 0;
 
-        [Tooltip("Level 1 first. capacity = guests served AT THE SAME TIME. Prototype: 3 → 5 → 7 seats (upgrades come later).")]
+        [Tooltip("Level 1 first. capacity = guests served AT THE SAME TIME. Prototype: 3 → 5 → 7 seats, upgraded between waves (OUR-53).")]
         public List<BuildingLevel> levels = new List<BuildingLevel>();
 
         /// <summary>Level data, 1-based (level 1 = <c>levels[0]</c>).</summary>
@@ -43,5 +43,8 @@ namespace ResortEmpire.Core
     {
         [Tooltip("capacity: guests served at the same time (not per second). Shown as seat squares on the building.")]
         [Min(1)] public int seats = 3;
+
+        [Tooltip("OUR-53: Coins an upgrade to this level costs (Build doc §4.8: level 2 500, level 3 1,200; level 1 is 0). Shown on the upgrade card but not charged until Coins exist (OUR-19).")]
+        [Min(0)] public int upgradeCost;
     }
 }

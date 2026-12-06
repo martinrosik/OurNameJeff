@@ -366,6 +366,38 @@ namespace ResortEmpire.Core
             return true;
         }
 
+        /// <summary>OUR-53: a building was upgraded and has more seats now.</summary>
+        public event Action<BuildingId> BuildingUpgraded;
+
+        /// <summary>OUR-53: whether <see cref="UpgradeBuilding"/> would work on this building right now.</summary>
+        public bool CanUpgrade(BuildingId building) => CheckUpgrade(building) == UpgradeResult.Upgraded;
+
+        /// <summary>
+        /// OUR-53 (Build doc §4.8, UI doc S5): raises the building one level, so it has more seats (3 -> 5 -> 7) from the
+        /// next wave on. Between waves only (AWAITING_WAVE, WR6). Answers the upgrade suggestion when it was that building.
+        /// Free for now: the cost (<see cref="BuildingLevel.upgradeCost"/>) is charged once Coins exist (OUR-19), in
+        /// <see cref="CheckUpgrade"/> and here.
+        /// </summary>
+        public UpgradeResult UpgradeBuilding(BuildingId building)
+        {
+            UpgradeResult check = CheckUpgrade(building);
+            if (check != UpgradeResult.Upgraded) return check;
+
+            GetBuilding(building).Level++;
+            if (_upgradeSuggestion == building) _upgradeSuggestion = null;
+            BuildingUpgraded?.Invoke(building);
+            return UpgradeResult.Upgraded;
+        }
+
+        private UpgradeResult CheckUpgrade(BuildingId building)
+        {
+            BuildingRuntime runtime = GetBuilding(building);
+            if (runtime == null) return UpgradeResult.NotOnIsland;
+            if (!runtime.HasNextLevel) return UpgradeResult.MaxLevel;
+            if (Phase != GamePhase.AwaitingWave || !HasNextWave) return UpgradeResult.NotAllowedNow; // between waves only (WR6)
+            return UpgradeResult.Upgraded;
+        }
+
         private void SuggestUpgradeForNextWave()
         {
             _upgradeSuggestion = null;
@@ -677,7 +709,7 @@ namespace ResortEmpire.Core
 
         /// <summary>
         /// OUR-40: the player pressed Continue on Wave Complete. WAVE_COMPLETE → AWAITING_WAVE, with the next wave's
-        /// forecast. UPGRADE goes in between once upgrades exist (later sprint). Area unlock (S9): a building whose wave
+        /// forecast. Upgrades (OUR-53) happen in AWAITING_WAVE from the S5 card, so UPGRADE stays unused. Area unlock (S9): a building whose wave
         /// this was is offered before the next wave (<see cref="UnlockOffer"/>). OUR-51: the worst-performing building is
         /// suggested for an upgrade (<see cref="UpgradeSuggestion"/>).
         /// </summary>

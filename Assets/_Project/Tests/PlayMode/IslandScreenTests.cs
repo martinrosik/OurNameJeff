@@ -957,7 +957,7 @@ namespace ResortEmpire.Tests
         }
 
         [UnityTest]
-        public IEnumerator OUR51_UpgradeNowClosesTheCardUntilUpgradesExist()
+        public IEnumerator OUR53_UpgradeNowUpgradesTheBuildingForFreeUntilCoinsExist()
         {
             int savedFood = Game.Config.waves[0].food;
             Game.Config.waves[0].food = 30;
@@ -968,11 +968,16 @@ namespace ResortEmpire.Tests
                 yield return null;
                 Assert.IsTrue(_ui.UpgradeSuggestion.IsVisible);
 
+                Assert.AreEqual("Cost: 500 Coins (free for now)", _ui.UpgradeSuggestion.CostText, "The Build doc price, not charged yet (OUR-19).");
+
                 _ui.UpgradeSuggestion.UpgradeNowButton.onClick.Invoke();
                 yield return null;
 
                 Assert.IsFalse(_ui.UpgradeSuggestion.IsVisible);
-                Assert.AreEqual(1, Game.GetBuilding(BuildingId.Restaurant).Level, "Upgrades come with OUR-53.");
+                Assert.AreEqual(2, Game.GetBuilding(BuildingId.Restaurant).Level);
+                Assert.AreEqual(5, _island.GetView(BuildingId.Restaurant).ShownSeats, "The island shows the new seats at once.");
+                Assert.IsTrue(_ui.StateToast.IsVisible);
+                Assert.AreEqual("Restaurant upgraded! 5 seats", _ui.StateToast.Title);
             }
             finally
             {
