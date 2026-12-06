@@ -13,7 +13,8 @@ the game and in EditMode tests. It follows the Build doc (§4.3–§4.10).
 | `WaveForecast` | Demand of a wave for the needs on the island (S1 forecast) |
 | `WaveProgression` | Wave difficulty: each wave's demand, always bigger than the wave before it (`growthIfNotHarder` when the table row isn't) |
 | `WaveSimulation` | One wave in progress: arrivals, seats, queues, service, need states, each guest's wait |
-| `WaveResult` / `WaveSatisfaction` | A finished wave: guests served, Wave Satisfaction % and the rating (Wave Complete) |
+| `WaveResult` / `WaveSatisfaction` | A finished wave: guests served, Wave Satisfaction % and the rating (Wave Complete), and the Resort Value and Energy it earned |
+| `EnergySettings` | Energy (GDD §7.5, Build doc §4.6): the drop per rating and Speed Up (cost 3, half the service time for 15 s). `ResortGame.Energy`, `CanSpeedUp`, `SpeedUp`; the wave runs the Speed Up as an event (`WaveSimulation.StartSpeedUp`), so it doesn't depend on the frame rate |
 | `GamePhase` | The Build doc's full state machine (WAVE_PAUSED and UPGRADE are not reached yet) |
 
 ```csharp
@@ -30,8 +31,8 @@ game.GetSeatedCount(BuildingId.Restaurant)          // OUR-50 occupancy: guests 
 game.PhaseChanged += (from, to) => { };
 ```
 
-A wave runs WAVE_ACTIVE → WAVE_RESOLVING → WAVE_COMPLETE once everyone is served, and Continue returns to
-AWAITING_WAVE. `ResortGame.Tick()` has one `// OUR-xx` comment per sprint ticket that plugs into it.
+A wave runs WAVE_ACTIVE → WAVE_RESOLVING → WAVE_COMPLETE once everyone is served, and Claim Rewards
+(`ClaimRewards()`) adds what the wave earned and returns to AWAITING_WAVE. `ResortGame.Tick()` has one `// OUR-xx` comment per sprint ticket that plugs into it.
 
 ## Tuning
 

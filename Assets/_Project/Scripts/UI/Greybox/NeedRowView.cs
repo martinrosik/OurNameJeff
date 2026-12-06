@@ -88,7 +88,7 @@ namespace ResortEmpire.UI
         {
             NeedStatus status = game.GetNeedStatus(need);
             if (shownStatus != null) status = shownStatus(need, status);
-            BuildingRuntime building = game.GetBuilding(game.Config.GetBuildingForNeed(need).building);
+            BuildingRuntime building = game.GetBuildingForNeed(need);
             bool isPremium = need == NeedId.OceanView;
             NeedState state = game.GetNeedState(need);
 

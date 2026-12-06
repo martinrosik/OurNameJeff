@@ -76,6 +76,63 @@ namespace ResortEmpire.Core
             }
         }
 
+        /// <summary>
+        /// VIP guests: Wave Satisfaction in % (waveFloor–100) of every unit served so far, where the VIPs' units are judged
+        /// with <paramref name="vipPatience"/> (their shorter patience) and the others with <paramref name="settings"/>.
+        /// </summary>
+        public static double Calculate(WaveSimulation wave, SatisfactionSettings settings, SatisfactionSettings vipPatience) =>
+            Calculate(GetAllDelaysWithVip(wave), settings, vipPatience);
+
+        /// <summary>
+        /// VIP guests: Wave Satisfaction in % (waveFloor–100) of the given visits (need, delay, whether a VIP made it). The
+        /// live bar uses it for the guests that have walked out so far. Null <paramref name="vipPatience"/>: every visit is
+        /// judged as an ordinary one.
+        /// </summary>
+        public static double Calculate(
+            IEnumerable<(NeedId Need, double DelaySeconds, bool Vip)> delays, SatisfactionSettings settings, SatisfactionSettings vipPatience)
+        {
+            double weightedSum = 0;
+            double weightTotal = 0;
+            foreach ((NeedId need, double delay, bool vip) in delays)
+            {
+                double weight = settings.GetNeedWeight(need);
+                weightedSum += GetUnitContribution(delay, vip && vipPatience != null ? vipPatience : settings) * weight;
+                weightTotal += weight;
+            }
+
+            double average = weightTotal > 0 ? weightedSum / weightTotal : 100.0;
+            return Math.Max(settings.waveFloor, average);
+        }
+
+        /// <summary>
+        /// VIP guests: the VIPs' own satisfaction in % (waveFloor–100), over their units served so far, judged with
+        /// <paramref name="vipPatience"/>. Null when the wave has no VIPs or none of their units has been served.
+        /// </summary>
+        public static double? CalculateVip(WaveSimulation wave, SatisfactionSettings vipPatience)
+        {
+            if (wave == null || !wave.HasVips || vipPatience == null) return null;
+
+            var delays = new List<(NeedId, double)>();
+            foreach ((NeedId need, double delay, bool vip) in GetAllDelaysWithVip(wave))
+            {
+                if (vip) delays.Add((need, delay));
+            }
+
+            return delays.Count > 0 ? Calculate(delays, vipPatience) : (double?)null;
+        }
+
+        private static IEnumerable<(NeedId, double, bool)> GetAllDelaysWithVip(WaveSimulation wave)
+        {
+            foreach (NeedId need in wave.Needs)
+            {
+                IReadOnlyList<double> delays = wave.GetDelays(need);
+                for (int unit = 0; unit < delays.Count; unit++)
+                {
+                    yield return (need, delays[unit], wave.IsVipUnit(need, unit));
+                }
+            }
+        }
+
         /// <summary>The highest tier whose threshold the satisfaction reaches; one star at the least.</summary>
         public static WaveRating GetRating(double satisfaction, SatisfactionSettings settings)
         {

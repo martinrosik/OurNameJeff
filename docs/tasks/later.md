@@ -15,14 +15,13 @@ so whoever picks them up starts from the right numbers. All numbers are TUNING a
 
 ## Coins, Energy, Resort Value (Build doc §4.6, §4.8)
 
-- Coins = units served × `coins_per_unit` 16 × multiplier (1★ 0.4 · 2★ 0.6 · 3★ 0.8 · 4★ 1.0 · 5★ 1.2 · Perfect 1.3).
-  Paid on "Claim Rewards".
-- Energy is an **optional boost, never a gate** (HR1/HR2):
-  - **Speed Up** costs ⚡3 and halves a building's service time for 15 s, once per building per wave
-  - earned by rating drop [0, 1, 2, 3, 5] and from a voluntary rewarded video
-  - no regeneration over time
+- Coins are **built** (units served × `coins_per_unit` 16 × the rating's multiplier, top bar, Wave Complete rewards
+  strip, added by CLAIM REWARDS) and **spent** between waves on seat upgrades, unlocks and Managers (OUR-20 Shop; see
+  docs/development.md).
+- Energy is **built** (top bar, Speed Up over an overloaded building, drop by rating, VIP drop; see
+  docs/development.md). Still missing: earning Energy from a voluntary rewarded video, and offering it when the player
+  has too little for Speed Up (the button simply doesn't show today).
 - Resort Value only ever grows (status/prestige). Its amounts aren't defined in the doc yet.
-- They go in the top bar of S1 (room is left on the right).
 
 ## Sudden rush (Build doc §4.6)
 
@@ -32,13 +31,13 @@ the forecast doesn't show it.
 
 ## Upgrades (S5) and unlocks (S9) (Build doc §4.8)
 
-- **Upgrades**: seats 3 → 5 → 7 (the level data already exists in the config), costing 500 / 1,200 Coins.
-  **Only between waves** (WR6). S5 suggests the building that was overloaded longest (AC6).
-- **Unlocks**: Pool (Relax) after wave 3 for 1,200 Coins; Bungalows (Ocean View) after wave 6 for 2,500 Coins.
-  - Each comes **with one Worker**, placed on the new building.
-  - The new need debuts at about half volume (the wave table already does this).
-  - A need whose building isn't bought never spawns (WR9).
-  - Reserved island spots exist in `GreyboxSceneBuilder.Offset()`.
+- **Upgrades, unlocks and Managers** are built and cost Coins (see docs/development.md "OUR-20 Shop", "Area unlock",
+  "Managers", "OUR-53"). Seats 3 → 5 → 7 for 500 / 1,200 Coins, only between waves (WR6), bought in the Shop or from
+  S5's suggestion after Wave Complete (OUR-51, `UpgradeSuggestionView`, with the seats before/after, OUR-52). Still
+  missing:
+  - Upgrading from a tap on the building between waves (today the Shop and the S5 card sell upgrades; the building's
+    sheet sells its Manager).
+  - Resort Value from an upgrade or unlock: the docs give no number.
 
 ## Pause and save (Build doc §4.3, AC5)
 

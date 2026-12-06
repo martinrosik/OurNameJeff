@@ -84,7 +84,7 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
-        public void AWellHandledWaveAddsItsGainOnWaveComplete()
+        public void AWellHandledWaveAddsItsGainWhenTheRewardsAreClaimed()
         {
             _config.wave.utilizationEmpty = _config.wave.utilizationStaffed; // no slow building, so nobody is delayed
             var game = new ResortGame(_config);
@@ -95,10 +95,13 @@ namespace ResortEmpire.Tests
             Assert.AreEqual(0, game.ResortValue, "Not before Wave Complete.");
 
             Assert.IsTrue(game.FinishResolving());
+            Assert.AreEqual(0, game.ResortValue, "Shown on Wave Complete, added by Claim Rewards.");
+
+            Assert.IsTrue(game.ClaimRewards());
             Assert.AreEqual(200, game.ResortValue);
 
-            Assert.IsTrue(game.ContinueAfterWave());
-            Assert.AreEqual(200, game.ResortValue, "Continue doesn't add it again.");
+            Assert.IsFalse(game.ClaimRewards());
+            Assert.AreEqual(200, game.ResortValue, "A second claim doesn't add it again.");
         }
 
         [Test]

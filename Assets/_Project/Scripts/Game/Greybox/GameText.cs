@@ -18,6 +18,10 @@ namespace ResortEmpire.Game
         public static string Building(ResortGame game, BuildingId building) =>
             game.Config.GetBuilding(building)?.displayName ?? building.ToString();
 
+        /// <summary>The name of the building that serves <paramref name="need"/>, or the need's name when no building does.</summary>
+        private static string BuildingForNeed(ResortGame game, NeedId need) =>
+            game.Config.GetBuildingForNeed(need) is BuildingDefinition building ? Building(game, building.building) : Need(game, need);
+
         /// <summary>OUR-38: "! Beach Bar queue growing".</summary>
         public static string QueueGrowing(ResortGame game, BuildingId building) => $"! {Building(game, building)} queue growing";
 
@@ -71,10 +75,8 @@ namespace ResortEmpire.Game
                 default: lines = UnhappyComments; break;
             }
 
-            BuildingDefinition building = game.Config.GetBuildingForNeed(need);
-            string place = building != null ? Building(game, building.building) : Need(game, need);
             string line = lines[(number % lines.Length + lines.Length) % lines.Length];
-            return $"\"{string.Format(line, place)}\"";
+            return $"\"{string.Format(line, BuildingForNeed(game, need))}\"";
         }
 
         /// <summary>Sudden rush (Build doc §4.6): "Sudden rush at Beach Bar!".</summary>
@@ -87,6 +89,9 @@ namespace ResortEmpire.Game
         /// <summary>Sudden rush: the main choice, a Worker move (Build doc §4.6 "Move Worker here").</summary>
         public const string SuddenRushMoveWorker = "Move Worker here";
 
+        /// <summary>Sudden rush: the bonus choice, an Energy Speed Up of that building (Build doc §4.6 "Use Energy to serve faster").</summary>
+        public static string SuddenRushUseEnergy(EnergySettings energy) => $"Use {Energy(energy.speedUpCost)} {EnergyLabel}";
+
         /// <summary>Sudden rush: close the prompt; the guests come anyway and are served slowly (§4.9).</summary>
         public const string SuddenRushIgnore = "Ignore";
 
@@ -97,6 +102,9 @@ namespace ResortEmpire.Game
         public const string NoWorkerLabel = "No Worker";
         public const string WorkerBadge = "W";
         public const string NoWorkerBadge = "-";
+
+        /// <summary>New Worker: under the name of a building just unlocked, while its Worker badge blinks.</summary>
+        public const string NewWorkerLabel = "New Worker!";
 
         public static string Status(ResortGame game)
         {
@@ -125,6 +133,10 @@ namespace ResortEmpire.Game
 
         public static string ForecastGuests(WaveForecast forecast) => $"{forecast.Guests} guests are coming";
 
+        /// <summary>VIP guests: "12 guests + 4 VIPs are coming" once the player accepted a VIP group for this wave.</summary>
+        public static string ForecastGuests(WaveForecast forecast, int vips) =>
+            vips > 0 ? $"{forecast.Guests} guests + {Colored($"{vips} VIPs", GreyboxPalette.StarEarnedOutline)} are coming" : ForecastGuests(forecast);
+
         public static string ForecastDemand(ResortGame game, NeedDemand demand) => $"{Need(game, demand.Need)}  {demand.Units}";
 
         /// <summary>"Restaurant: Worker" or "Restaurant: No Worker" beside a forecast row.</summary>
@@ -135,7 +147,8 @@ namespace ResortEmpire.Game
 
         public static string WaveTitle(WaveSimulation wave) => $"WAVE {wave.WaveNumber}";
 
-        public static string WaveGuests(WaveSimulation wave) => $"{wave.GuestCount} guests in this wave";
+        public static string WaveGuests(WaveSimulation wave) =>
+            wave.HasVips ? $"{wave.GuestCount} guests + {wave.VipGuestCount} VIPs in this wave" : $"{wave.GuestCount} guests in this wave";
 
         public static string WaveArrivals(WaveSimulation wave) =>
             wave.ArrivalsClosed ? "All guests arrived" : "Guests arriving...";
@@ -162,7 +175,32 @@ namespace ResortEmpire.Game
         }
 
         public static string BuildingStaffing(BuildingRuntime building) =>
-            $"{building.Definition.displayName}: {(building.HasWorker ? "Worker" : $"{NoWorkerLabel} (slow)")}";
+            $"{building.Definition.displayName}: {(building.HasWorker ? "Worker" : $"{NoWorkerLabel} (slow)")}{ManagerSuffix(building)}";
+
+        /// <summary>Managers: " + Chef" after a building's staffing when its Manager works there.</summary>
+        public static string ManagerSuffix(BuildingRuntime building) =>
+            building != null && building.HasManager ? $" + {building.ManagerTitle}" : string.Empty;
+
+        // Managers (GDD §7.2, UI doc S5 "Hire Bartender — 800 Coins · Beach Bar service ×1.2").
+        public const string ManagerBadge = "M";
+
+        /// <summary>
+        /// The hire button on a building's sheet: "HIRE CHEF" over "800 Coins · Restaurant serves 1.2x faster, ...", or
+        /// "Missing: 300 Coins · ..." when the player is short (the button is greyed then).
+        /// </summary>
+        public static string HireManagerOption(BuildingRuntime building, ManagerSettings managers, int cost, int coins) =>
+            $"HIRE {building.ManagerTitle.ToUpperInvariant()}\n<size=75%>{Price(cost, coins)} · {building.Definition.displayName} serves {Multiplier(managers.serviceMultiplier)} faster, with or without a Worker</size>";
+
+        /// <summary>The sheet's line once hired: "Chef hired: Restaurant serves 1.2x faster."</summary>
+        public static string ManagerWorksHere(BuildingRuntime building, ManagerSettings managers) =>
+            $"{building.ManagerTitle} hired: {building.Definition.displayName} serves {Multiplier(managers.serviceMultiplier)} faster.";
+
+        /// <summary>Toast once hired: "Chef hired! Restaurant 1.2x faster".</summary>
+        public static string ManagerHired(BuildingRuntime building, ManagerSettings managers) =>
+            $"{building.ManagerTitle} hired! {building.Definition.displayName} {Multiplier(managers.serviceMultiplier)} faster";
+
+        /// <summary>"1.2x" (no × glyph: LiberationSans SDF lacks it).</summary>
+        public static string Multiplier(float factor) => $"{factor.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}x";
 
         /// <summary>
         /// "Full: 3/3 seats, 2 waiting" whenever every seat is taken, with or without a Worker; whether the building is
@@ -229,7 +267,9 @@ namespace ResortEmpire.Game
 
         // OUR-40: Wave Complete.
         public const string GuestsServedLabel = "Guests served";
-        public const string ContinueLabel = "CONTINUE";
+
+        // OUR-29 (UI doc S4): the card's main button adds what the wave earned and returns to the island.
+        public const string ClaimRewardsLabel = "CLAIM REWARDS";
 
         public static string WaveCompleteTitle(int waveNumber) => $"WAVE {waveNumber} COMPLETE";
 
@@ -256,6 +296,9 @@ namespace ResortEmpire.Game
         /// <summary>"Food capacity needs improvement".</summary>
         public static string NeedsCapacity(ResortGame game, IReadOnlyList<NeedId> needs) => $"{JoinNeeds(game, needs)} capacity needs improvement";
 
+        /// <summary>OUR-30: the motivation for the next upgrade, "Next upgrade: more seats at the Restaurant".</summary>
+        public static string NextUpgrade(ResortGame game, NeedId need) => $"Next upgrade: more seats at the {BuildingForNeed(game, need)}";
+
         /// <summary>"Food", "Rooms & Drinks", "Rooms, Drinks & Food".</summary>
         private static string JoinNeeds(ResortGame game, IReadOnlyList<NeedId> needs)
         {
@@ -263,6 +306,57 @@ namespace ResortEmpire.Game
             foreach (NeedId need in needs) names.Add(Need(game, need));
             if (names.Count <= 1) return names.Count == 1 ? names[0] : string.Empty;
             return $"{string.Join(", ", names.GetRange(0, names.Count - 1))} & {names[names.Count - 1]}";
+        }
+
+        // Coins: the balance in the top bar, and what a wave paid on Wave Complete.
+        public const string CoinsLabel = "Coins";
+
+        /// <summary>"1,250" for the top bar.</summary>
+        public static string Coins(int value) => value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>"+352". Never "+0" after a wave with guests: even 1 star pays.</summary>
+        public static string CoinsGain(WaveResult result) => $"+{Coins(result.CoinsGain)}";
+
+        /// <summary>
+        /// A price for the player's balance (UI doc S5): "500 Coins" when they have enough, "Missing: 300 Coins" when they
+        /// are short, "Free" for 0.
+        /// </summary>
+        public static string Price(int cost, int coins) =>
+            cost <= 0 ? "Free" : coins >= cost ? $"{Coins(cost)} Coins" : Missing(cost - coins);
+
+        /// <summary>UI doc S5's "not affordable" state: "Missing: 400 Coins".</summary>
+        public static string Missing(int coinsShort) => $"Missing: {Coins(coinsShort)} Coins";
+
+        /// <summary>A card's price line: "Cost: 1,200 Coins", or "Cost: 1,200 Coins · Missing: 400 Coins" when short; "Cost: Free" for 0.</summary>
+        public static string CostLine(int cost, int coins) =>
+            cost <= 0 ? UnlockCostFree : coins >= cost ? $"Cost: {Coins(cost)} Coins" : $"Cost: {Coins(cost)} Coins · {Missing(cost - coins)}";
+
+        // Shop (OUR-20): spending Coins between waves on seats (UI doc S5: 3 to 5 to 7 seats, the price, "Missing: 400
+        // Coins") and on Managers (Build doc §5.3.2: one decision from one wallet).
+        public const string ShopLabel = "SHOP";
+        public const string ShopTitle = "SHOP";
+        public const string ShopNote = "Between waves: more seats, or a Manager for faster service.";
+        public const string MaxLevelLabel = "MAX LEVEL";
+
+        public static string ShopBalance(int coins) => $"You have {Coins(coins)} Coins";
+
+        /// <summary>Under a building's name in the Shop: "3 seats", or "3 seats + Chef" once its Manager works there.</summary>
+        public static string ShopSeats(BuildingRuntime building) => $"{building.Seats} seats{ManagerSuffix(building)}";
+
+        /// <summary>The Shop's upgrade button: "UPGRADE TO 5 SEATS" over "500 Coins" (or "Missing: ..."); "MAX LEVEL" at the top.</summary>
+        public static string ShopUpgrade(BuildingRuntime building, int cost, int coins) =>
+            building.HasNextLevel
+                ? $"UPGRADE TO {building.NextLevelSeats} SEATS\n<size=75%>{Price(cost, coins)}</size>"
+                : $"{MaxLevelLabel}\n<size=75%>{building.Seats} seats</size>";
+
+        /// <summary>The Shop's Manager button: "HIRE CHEF" over "800 Coins · 1.2x faster"; "CHEF HIRED" once hired.</summary>
+        public static string ShopManager(BuildingRuntime building, ManagerSettings managers, int cost, int coins)
+        {
+            string title = building.ManagerTitle.ToUpperInvariant();
+            string faster = $"{Multiplier(managers.serviceMultiplier)} faster";
+            return building.HasManager
+                ? $"{title} HIRED\n<size=75%>{faster}</size>"
+                : $"HIRE {title}\n<size=75%>{Price(cost, coins)} · {faster}</size>";
         }
 
         // Resort Value: the status number in the top bar, and what a wave added on Wave Complete.
@@ -273,6 +367,126 @@ namespace ResortEmpire.Game
 
         /// <summary>"+100", or "+0" after a weak wave: Resort Value never drops.</summary>
         public static string ResortValueGain(WaveResult result) => $"+{ResortValue(result.ResortValueGain)}";
+
+        // Energy: the count in the top bar, Speed Up on an overloaded building, and what a wave added on Wave Complete.
+        // No lightning glyph: LiberationSans SDF has no ⚡.
+        public const string EnergyLabel = "Energy";
+
+        /// <summary>"12" for the top bar.</summary>
+        public static string Energy(int value) => value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>"+3", or "+0" after a weak wave.</summary>
+        public static string EnergyGain(WaveResult result) => $"+{Energy(result.EnergyGain)}";
+
+        /// <summary>"SPEED UP" with its cost under it ("3 Energy") on an overloaded building.</summary>
+        public static string SpeedUpButton(EnergySettings energy) =>
+            $"SPEED UP\n<size=75%>{Energy(energy.speedUpCost)} {EnergyLabel}</size>";
+
+        /// <summary>"FASTER 12 s" while a Speed Up runs on a building (wave time left, rounded up).</summary>
+        public static string SpeedUpRunning(double secondsLeft) =>
+            $"FASTER {Math.Max(1, (int)Math.Ceiling(secondsLeft - 1e-6))} s";
+
+        // Area unlock (UI doc S9): "New Area Available: Pool · Adds: Relax demand · Includes: 1 Worker · Cost: ... · [Unlock]".
+        // The cost line shows the Coins (Build doc §4.8: 1,200 / 2,500), and what is missing when the player is short.
+        public const string UnlockBadge = "NEW AREA";
+        public const string UnlockLabel = "UNLOCK";
+        public const string UnlockLaterLabel = "LATER";
+        public const string UnlockIncludesWorker = "Includes: 1 Worker";
+        public const string UnlockCostFree = "Cost: Free";
+
+        /// <summary>S9: "Cost: 1,200 Coins", or "Cost: 1,200 Coins · Missing: 400 Coins" when short; "Cost: Free" for 0.</summary>
+        public static string UnlockCost(int cost, int coins) => CostLine(cost, coins);
+        public const string UnlockLaterNote = "Later: tap the construction site on the island.";
+        public const string ConstructionSiteLabel = "Tap to unlock";
+
+        /// <summary>S9: "New Area Available: Pool".</summary>
+        public static string UnlockTitle(ResortGame game, BuildingId building) => $"New Area Available: {Building(game, building)}";
+
+        /// <summary>S9: "Adds: Relax demand".</summary>
+        public static string UnlockAddsNeed(ResortGame game, BuildingDefinition building) => $"Adds: {Need(game, building.need)} demand";
+
+        /// <summary>
+        /// S9 fires twice (Pool, Bungalows), and the second time must not feel recycled (UI doc S9, design-conflicts row 9):
+        /// each area has its own line about what it brings.
+        /// </summary>
+        public static string UnlockPitch(BuildingId building)
+        {
+            switch (building)
+            {
+                case BuildingId.Pool: return "Your guests want somewhere to relax. Open a pool!";
+                case BuildingId.Bungalows: return "Premium stays with an ocean view. Guests value it most.";
+                default: return "Your resort is ready to grow.";
+            }
+        }
+
+        /// <summary>Toast in the top bar once it's unlocked: "Pool is open! +1 Worker". Short, so it fits the toast on a narrow screen too.</summary>
+        public static string Unlocked(ResortGame game, BuildingId building) => $"{Building(game, building)} is open! +1 Worker";
+
+        // OUR-51 (UI doc S5): the upgrade suggestion for the worst-performing building, right after Wave Complete.
+        public const string UpgradeSuggestionBadge = "UPGRADE";
+        public const string UpgradeNowLabel = "UPGRADE NOW";
+        public const string UpgradeLaterLabel = "LATER";
+        public const string UpgradeBeforeLabel = "NOW";
+        public const string UpgradeAfterLabel = "AFTER UPGRADE";
+
+        /// <summary>"Upgrade the Restaurant".</summary>
+        public static string UpgradeSuggestionTitle(ResortGame game, BuildingId building) => $"Upgrade the {Building(game, building)}";
+
+        /// <summary>S5: "Cost: 500 Coins", or "Cost: 500 Coins · Missing: 200 Coins" when short (Build doc §4.8 upgrade_cost).</summary>
+        public static string UpgradeCost(int cost, int coins) => CostLine(cost, coins);
+
+        /// <summary>OUR-53: toast in the top bar once it's upgraded, "Restaurant: 5 seats now!". Short, so the Energy pill doesn't cover it.</summary>
+        public static string Upgraded(ResortGame game, BuildingRuntime building) => $"{Building(game, building.Id)}: {Seats(building.Seats)} now!";
+
+        /// <summary>OUR-52: one side of the S5 before/after, "3 seats" or "1 seat".</summary>
+        public static string Seats(int seats) => seats == 1 ? "1 seat" : $"{seats} seats";
+
+        /// <summary>OUR-52: what the extra seats do, "+2 guests served at the same time."</summary>
+        public static string UpgradeSuggestionBenefit(BuildingRuntime building) =>
+            $"+{building.NextLevelSeats - building.Seats} guests served at the same time.";
+
+        /// <summary>"Its Food queue was too long for 34 s of the wave." Rounded up, so a short bottleneck never reads 0 s.</summary>
+        public static string UpgradeSuggestionReason(ResortGame game, NeedId need, double bottleneckSeconds) =>
+            $"Its {Need(game, need)} queue was too long for {(int)Math.Ceiling(bottleneckSeconds - 1e-6)} s of the wave.";
+
+        // VIP guests (OUR-8): the offer before a wave, the VIPs arriving in it and their own result on Wave Complete.
+        public const string VipAcceptLabel = "ACCEPT";
+        public const string VipDeclineLabel = "DECLINE";
+        public const string VipNoPenalty = "They come on top of the wave's guests. Declining has no penalty.";
+        public const string VipArrivingTitle = "VIP guests arriving!";
+        public const string VipArrivingDetail = "They are picky - serve them fast!";
+        public const string VipLabel = "VIP guests";
+
+        /// <summary>"A VIP group wants to join wave 2!"</summary>
+        public static string VipOfferTitle(ResortGame game) => $"A VIP group wants to join wave {game.CompletedWaves + 1}!";
+
+        /// <summary>"4 VIP guests, each wants Rooms, Drinks & Food" for the next wave's needs on the island.</summary>
+        public static string VipOfferNeeds(ResortGame game) =>
+            $"{game.VipGroupSize} VIP guests, each wants {JoinNeeds(game, game.GetVipNeeds())}";
+
+        /// <summary>"4 stars  +200  +5 Energy", "Perfect  +400  +8 Energy" for the VIP row on Wave Complete.</summary>
+        public static string VipOutcome(VipResult vip)
+        {
+            string rating = vip.Rating == WaveRating.Perfect ? "Perfect" : (int)vip.Rating == 1 ? "1 star" : $"{(int)vip.Rating} stars";
+            string energy = vip.EnergyGain > 0 ? $"  +{Energy(vip.EnergyGain)} {EnergyLabel}" : string.Empty;
+            return $"{rating}  +{ResortValue(vip.ResortValueGain)}{energy}";
+        }
+
+        /// <summary>"Very picky: happy only if served within 4 s"</summary>
+        public static string VipOfferStrict(VipSettings vip) =>
+            $"Very picky: happy only if served within {vip.patienceGrace:0.#} s";
+
+        /// <summary>"Reward: up to +400 Resort Value, +8 Energy"</summary>
+        public static string VipOfferReward(VipSettings vip)
+        {
+            int best = 0;
+            foreach (WaveRating rating in Enum.GetValues(typeof(WaveRating))) best = Math.Max(best, vip.GetGain(rating));
+            int bestEnergy = 0;
+            foreach (WaveRating rating in Enum.GetValues(typeof(WaveRating))) bestEnergy = Math.Max(bestEnergy, vip.GetEnergyGain(rating));
+            return bestEnergy > 0
+                ? $"Reward: up to +{ResortValue(best)} {ResortValueLabel}, +{Energy(bestEnergy)} {EnergyLabel}"
+                : $"Reward: up to +{ResortValue(best)} {ResortValueLabel}";
+        }
 
         // After the last wave: the same card, with Play Again.
         public const string AllWavesPlayedTitle = "ALL WAVES PLAYED";

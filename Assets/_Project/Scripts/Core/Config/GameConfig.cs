@@ -16,16 +16,28 @@ namespace ResortEmpire.Core
         [Tooltip("Wave Satisfaction and the star rating on Wave Complete (Build doc §4.4).")]
         public SatisfactionSettings satisfaction = new SatisfactionSettings();
 
+        [Tooltip("Coins: what a finished wave pays (units served × Coins per unit × the rating's multiplier, Build doc §4.8). Spent on upgrades and area unlocks.")]
+        public CoinsSettings coins = new CoinsSettings();
+
         [Tooltip("Resort Value: the status number that grows after each wave by its rating and never drops (GDD §7.6).")]
         public ResortValueSettings resortValue = new ResortValueSettings();
+
+        [Tooltip("Energy: earned from finished waves, spent on Speed Up at an overloaded building. An optional boost, never a gate (GDD §7.5, Build doc §4.6).")]
+        public EnergySettings energy = new EnergySettings();
 
         [Tooltip("Wave Complete breakdown: which needs went great and what the others need (UI doc S4, AC6).")]
         public WaveBreakdownSettings breakdown = new WaveBreakdownSettings();
 
+        [Tooltip("VIP guests: higher demands, stricter rating, higher reward.")]
+        public VipSettings vip = new VipSettings();
+
+        [Tooltip("Managers: a named specialist per building that makes it serve faster (GDD §7.2, Build doc manager_multiplier).")]
+        public ManagerSettings managers = new ManagerSettings();
+
         [Tooltip("One entry per need.")]
         public List<NeedDefinition> needs = new List<NeedDefinition>();
 
-        [Tooltip("Buildings on the island at the start. Each serves exactly one need.")]
+        [Tooltip("Every building of the island, also the ones unlocked later (unlockAfterWave above 0). Each serves exactly one need.")]
         public List<BuildingDefinition> buildings = new List<BuildingDefinition>();
 
         [Tooltip("Scripted waves in order (prototype: 8).")]

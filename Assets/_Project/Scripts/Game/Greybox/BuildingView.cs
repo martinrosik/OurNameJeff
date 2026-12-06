@@ -16,6 +16,9 @@ namespace ResortEmpire.Game
     /// <item><b>OUR-34 queue</b>: one small dot per guest waiting for a seat, 2 rows of 6, then "+N".</item>
     /// <item><b>OUR-38 / OUR-39 state</b>: a red glow around the building (and red queue dots) while it is in
     /// BOTTLENECK, a green glow while it is RECOVERING ("catching up"); nothing when it is calm.</item>
+    /// <item><b>New Worker</b>: right after an area unlock the "W" badge blinks and pulses for a few seconds, with
+    /// "New Worker!" under the name, so the player notices the extra Worker.</item>
+    /// <item><b>Manager</b>: a gold "M" badge on the left once the building's Manager is hired.</item>
     /// </list>
     /// </summary>
     public sealed class BuildingView : MonoBehaviour
@@ -95,6 +98,18 @@ namespace ResortEmpire.Game
             return bounds;
         }
 
+        /// <summary>
+        /// The world y of the top of the building with its name label (the label sits above the art). Energy: SPEED UP
+        /// hangs above it, so it never covers the name.
+        /// </summary>
+        public float GetTopWithLabel()
+        {
+            float top = GetBounds().max.y;
+            if (nameLabel != null && nameLabel.TryGetComponent(out Renderer label) && label.enabled) top = Mathf.Max(top, label.bounds.max.y);
+            if (statusBacking != null && statusBacking.enabled) top = Mathf.Max(top, statusBacking.bounds.max.y);
+            return top;
+        }
+
         /// <summary>OUR-45: whether a world point is on the building (its art or patio plate), for taps.</summary>
         public bool Contains(Vector2 worldPoint)
         {
@@ -120,10 +135,21 @@ namespace ResortEmpire.Game
         public void Refresh(ResortGame game, int? seated = null, int? waiting = null)
         {
             // Hidden while its building isn't on the island, and shown again once it is (an unlock, or a new game).
+            // Area unlock (S9): once it can be unlocked, it shows as a construction site the player can tap.
             BuildingRuntime runtime = game.GetBuilding(building);
             bool isOnIsland = runtime != null;
-            if (gameObject.activeSelf != isOnIsland) gameObject.SetActive(isOnIsland);
-            if (!isOnIsland) return;
+            TrackUnlock(game, runtime);
+            IsConstructionSite = !isOnIsland && game.IsUnlockReached(building);
+            bool visible = isOnIsland || IsConstructionSite;
+            if (gameObject.activeSelf != visible) gameObject.SetActive(visible);
+            if (!visible) return;
+
+            ShowBuilt(isOnIsland);
+            if (IsConstructionSite)
+            {
+                ShowConstructionSite(game);
+                return;
+            }
 
             body.color = GreyboxPalette.ForBuilding(building);
             nameLabel.text = runtime.Definition.displayName;
@@ -133,6 +159,149 @@ namespace ResortEmpire.Game
             // The queue squares show the guests at the building beyond its seats, the same number as the needs panel (OUR-37).
             ShowQueue(waiting ?? game.GetNeedStatus(runtime.Need).Waiting);
             ShowWorker(runtime.HasWorker);
+            ShowNewWorker(runtime.HasWorker);
+            ShowManager(runtime.HasManager);
+        }
+
+        private GameObject _managerBadge;
+
+        /// <summary>Managers: whether the gold "M" badge is shown (a Manager works here).</summary>
+        public bool ShowsManager => _managerBadge != null && _managerBadge.activeSelf;
+
+        /// <summary>
+        /// Managers: a gold "M" badge on the other side of the building from the Worker badge, made from a copy of it the
+        /// first time a Manager is hired here.
+        /// </summary>
+        private void ShowManager(bool hasManager)
+        {
+            if (hasManager && _managerBadge == null && workerBadge != null)
+            {
+                _managerBadge = Instantiate(workerBadge.gameObject, workerBadge.transform.parent);
+                _managerBadge.name = "ManagerBadge";
+                Vector3 position = workerBadge.transform.localPosition;
+                _managerBadge.transform.localPosition = new Vector3(-position.x, position.y, position.z);
+                _managerBadge.transform.localScale = _badgeScale ?? workerBadge.transform.localScale;
+                _managerBadge.GetComponent<SpriteRenderer>().color = GreyboxPalette.StarEarnedOutline;
+                TMP_Text label = _managerBadge.GetComponentInChildren<TMP_Text>();
+                if (label != null)
+                {
+                    label.text = GameText.ManagerBadge;
+                    label.color = Color.white;
+                }
+            }
+
+            if (_managerBadge != null && _managerBadge.activeSelf != hasManager) _managerBadge.SetActive(hasManager);
+        }
+
+        /// <summary>New Worker: seconds the Worker badge blinks after the building is unlocked with its new Worker.</summary>
+        internal const float NewWorkerSeconds = 4f;
+        private const float NewWorkerBlinksPerSecond = 2.5f;
+        private const float NewWorkerPulse = 0.3f;
+
+        private ResortGame _trackedGame;
+        private bool _wasOnIsland;
+        private float _newWorkerAge = float.MaxValue;
+        private Vector3? _badgeScale;
+
+        /// <summary>
+        /// New Worker: the building was just unlocked and its new Worker stands here. The "W" badge blinks and pulses and
+        /// "New Worker!" shows under the name for <see cref="NewWorkerSeconds"/>, so the player sees the extra Worker and
+        /// where it is. It stops early once that Worker moves away.
+        /// </summary>
+        public bool IsShowingNewWorker => _newWorkerAge < NewWorkerSeconds;
+
+        /// <summary>
+        /// New Worker: starts the highlight when the building joins the island during the same game (an unlock), not when
+        /// a game starts or comes back from the tutorial with it already there.
+        /// </summary>
+        private void TrackUnlock(ResortGame game, BuildingRuntime runtime)
+        {
+            bool isOnIsland = runtime != null;
+            if (game != _trackedGame)
+            {
+                _trackedGame = game;
+                StopNewWorker();
+            }
+            else if (isOnIsland && !_wasOnIsland && runtime.HasWorker)
+            {
+                _newWorkerAge = 0f;
+            }
+
+            _wasOnIsland = isOnIsland;
+        }
+
+        private void ShowNewWorker(bool hasWorker)
+        {
+            if (!IsShowingNewWorker) return;
+            if (!hasWorker)
+            {
+                StopNewWorker(); // the new Worker went elsewhere; the badge shows "-" as usual
+                return;
+            }
+
+            _newWorkerAge += Time.deltaTime;
+            if (!IsShowingNewWorker)
+            {
+                StopNewWorker();
+                return;
+            }
+
+            // Blink between the Worker green and white, and pulse the badge a little bigger.
+            float wave = Mathf.Abs(Mathf.Sin(_newWorkerAge * Mathf.PI * NewWorkerBlinksPerSecond));
+            workerBadge.color = Color.Lerp(GreyboxPalette.WorkerOn, Color.white, wave);
+            workerLabel.color = Color.Lerp(Color.white, GreyboxPalette.WorkerOn, wave);
+            _badgeScale ??= workerBadge.transform.localScale;
+            workerBadge.transform.localScale = _badgeScale.Value * (1f + NewWorkerPulse * wave);
+
+            statusLabel.text = GameText.NewWorkerLabel;
+            statusLabel.color = GreyboxPalette.WorkerOn;
+            if (statusBacking != null) statusBacking.enabled = true;
+        }
+
+        private void StopNewWorker()
+        {
+            _newWorkerAge = float.MaxValue;
+            if (workerLabel != null) workerLabel.color = Color.white;
+            if (_badgeScale.HasValue && workerBadge != null) workerBadge.transform.localScale = _badgeScale.Value;
+            // The badge color and the status line come back from ShowWorker on the next refresh.
+        }
+
+        /// <summary>
+        /// Area unlock (S9): the building can be unlocked but isn't yet. Only its plate shows, greyed, with its name and
+        /// "Tap to unlock"; no art, seats, queue or Worker badge.
+        /// </summary>
+        public bool IsConstructionSite { get; private set; }
+
+        private bool? _shownBuilt;
+
+        /// <summary>Art, seats and the Worker badge for a building on the island; none of them for a construction site.</summary>
+        private void ShowBuilt(bool built)
+        {
+            if (_shownBuilt == built) return;
+            _shownBuilt = built;
+
+            foreach (SpriteRenderer sprite in art)
+            {
+                if (sprite != null) sprite.enabled = built;
+            }
+
+            if (workerBadge != null) workerBadge.gameObject.SetActive(built);
+            if (markersRoot != null) markersRoot.gameObject.SetActive(built);
+            if (!built && _stateGlow != null) _stateGlow.enabled = false;
+        }
+
+        private void ShowConstructionSite(ResortGame game)
+        {
+            body.color = GreyboxPalette.ConstructionSite;
+            nameLabel.text = GameText.Building(game, building);
+            // "Tap to unlock" only between waves (WR6); during a wave it's just a site. Short of Coins it still opens the
+            // card, which shows what is missing.
+            bool tappable = game.CanOfferUnlock(building);
+            statusLabel.text = tappable ? GameText.ConstructionSiteLabel : string.Empty;
+            statusLabel.color = GreyboxPalette.Primary;
+            if (statusBacking != null) statusBacking.enabled = tappable;
+            ShowsWorker = false;
+            ShownState = NeedState.Locked;
         }
 
         /// <summary>OUR-38 / OUR-39: red glow for BOTTLENECK, green for RECOVERING, none otherwise.</summary>

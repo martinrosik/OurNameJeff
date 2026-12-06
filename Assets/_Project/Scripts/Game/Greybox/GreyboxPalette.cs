@@ -16,6 +16,12 @@ namespace ResortEmpire.Game
         public static readonly Color Warning = new Color(0.90f, 0.25f, 0.22f);
         public static readonly Color Premium = new Color(1f, 0.90f, 0.62f);
 
+        // Coins: the top-bar balance and the Coins a wave paid. A dark gold that reads on the paper pills (no doc colour yet).
+        public static readonly Color Coins = new Color(0.76f, 0.50f, 0.02f);
+
+        // Energy: the top-bar count, Speed Up on an overloaded building and the Energy a wave added (no doc colour yet).
+        public static readonly Color Energy = new Color(0.16f, 0.52f, 0.95f);
+
         // Wave evaluation: earned and not-yet-earned rating stars on Wave Complete, plus the earned stars' outline.
         public static readonly Color StarEarned = new Color(1f, 0.78f, 0.16f);
         public static readonly Color StarEarnedOutline = new Color(0.86f, 0.52f, 0.06f);
@@ -25,6 +31,9 @@ namespace ResortEmpire.Game
         public static readonly Color WorkerOff = new Color(0.62f, 0.62f, 0.62f);
         public static readonly Color Guest = new Color(0.25f, 0.20f, 0.45f);
         public static readonly Color SeatFree = new Color(1f, 1f, 1f, 0.85f);
+
+        // Area unlock (S9): the plate of a building the player can unlock but hasn't yet.
+        public static readonly Color ConstructionSite = new Color(0.62f, 0.62f, 0.62f, 0.7f);
 
         // OUR-38 / OUR-39: building state glows (the Build doc names no colours; red = queue growing, green = catching up).
         public static readonly Color BottleneckGlow = new Color(0.90f, 0.25f, 0.22f, 0.55f);

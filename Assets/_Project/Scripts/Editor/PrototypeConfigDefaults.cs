@@ -48,6 +48,15 @@ namespace ResortEmpire.Editor
                 oceanViewSatisfactionWeight = 1.5f,
             };
 
+            // Coins: Build doc §4.8 "Príjem z vlny": units served × coins_per_unit 16 × coins_rating_mult (1★ 0.4 · 2★ 0.6 ·
+            // 3★ 0.8 · 4★ 1.0 · 5★ 1.2 · Perfect 1.3). Starting Coins aren't in the Build doc: 0.
+            config.coins = new CoinsSettings
+            {
+                startingCoins = 0,
+                coinsPerUnit = 16,
+                ratingMultipliers = new[] { 0.4f, 0.6f, 0.8f, 1.0f, 1.2f, 1.3f },
+            };
+
             // Resort Value: grows after each wave by its rating, never drops (GDD §7.6). Not in the Build doc: placeholder
             // amounts, TUNING. 1 and 2 stars add 0.
             config.resortValue = new ResortValueSettings
@@ -56,11 +65,49 @@ namespace ResortEmpire.Editor
                 gainPerRating = new[] { 0, 0, 50, 100, 150, 200 },
             };
 
+            // Energy: an optional boost, never a gate (GDD §7.5, Build doc §4.6). Drop by rating [0, 1, 2, 3, 5] (Perfect
+            // pays like 5 stars), Speed Up ⚡3 halves the service time for 15 s, once per building per wave. No cap, no
+            // regeneration. Starting Energy isn't in the Build doc: 0.
+            config.energy = new EnergySettings
+            {
+                startingEnergy = 0,
+                gainPerRating = new[] { 0, 1, 2, 3, 5, 5 },
+                speedUpCost = 3,
+                speedUpReduction = 0.5f,
+                speedUpDuration = 15f,
+            };
+
+            // VIP guests: now and then a VIP group asks to join a wave, on top of its ordinary guests. Higher demands (every
+            // need on the island), stricter rating, higher reward. Not in the Build doc numbers yet: placeholders, TUNING.
+            config.vip = new VipSettings
+            {
+                enabled = true,
+                firstWave = 2,
+                wavesBetween = 2,
+                chance = 0.3f,
+                groupSize = 4,
+                arrivalTime = 20f,
+                arrivalSpread = 8f,
+                patienceGrace = 4f,
+                patienceFloorAfter = 15f,
+                resortValueGainPerRating = new[] { 0, 0, 100, 200, 300, 400 },
+                energyGainPerRating = new[] { 0, 2, 3, 5, 7, 8 }, // [MVP] Energy for serving VIPs, more than a wave
+            };
+
             // Wave Complete breakdown (UI doc S4, AC6). Not in the Build doc: placeholders, TUNING.
             config.breakdown = new WaveBreakdownSettings
             {
                 wentGreatSatisfaction = 80f,
                 noWorkerShare = 0.5f,
+            };
+
+            // Managers (GDD §7.2, Build doc §5): one named specialist per building, manager_multiplier ×1.2 (e.g., range
+            // 1.0–1.4, TUNING), hired once for 800 Coins (Build doc §5.3.2, e.g.).
+            config.managers = new ManagerSettings
+            {
+                enabled = true,
+                serviceMultiplier = 1.2f,
+                hireCost = 800,
             };
 
             config.needs = new List<NeedDefinition>
@@ -73,15 +120,18 @@ namespace ResortEmpire.Editor
             };
 
             // OUR-31: the island starts with 3 buildings and 2 Workers. The Restaurant starts empty
-            // (wave 1 has the least Food). Pool and Bungalows are unlocked in a later sprint.
+            // (wave 1 has the least Food). Area unlocks (S9, Build doc §4.8): Pool after wave 3 for 1,200 Coins, Bungalows
+            // after wave 6 for 2,500 Coins (unlock_cost, e.g.), each with its own Worker.
             config.buildings = new List<BuildingDefinition>
             {
-                Building(BuildingId.Reception, "Reception", NeedId.Rooms, staffed: true),
-                Building(BuildingId.Restaurant, "Restaurant", NeedId.Food, staffed: false),
-                Building(BuildingId.BeachBar, "Beach Bar", NeedId.Drinks, staffed: true),
+                Building(BuildingId.Reception, "Reception", NeedId.Rooms, "Receptionist", staffed: true),
+                Building(BuildingId.Restaurant, "Restaurant", NeedId.Food, "Chef", staffed: false),
+                Building(BuildingId.BeachBar, "Beach Bar", NeedId.Drinks, "Bartender", staffed: true),
+                Building(BuildingId.Pool, "Pool", NeedId.Relax, "Lifeguard", staffed: false, unlockAfterWave: 3, unlockCost: 1200),
+                Building(BuildingId.Bungalows, "Bungalows", NeedId.OceanView, "Bellhop", staffed: false, unlockAfterWave: 6, unlockCost: 2500),
             };
 
-            // OUR-33 shows these before each wave. Relax and Ocean View are skipped until their buildings exist.
+            // OUR-33 shows these before each wave. Relax and Ocean View are skipped until their buildings are unlocked (WR9).
             config.waves = new List<WaveDefinition>
             {
                 Wave(12, 8, 8, 6, 0, 0, "No bottleneck; the player learns to read the panel."),
@@ -100,19 +150,23 @@ namespace ResortEmpire.Editor
         private static NeedDefinition Need(NeedId id, string name) =>
             new NeedDefinition { need = id, displayName = name };
 
-        // OUR-50: capacity per level, seats 3 → 5 → 7 (upgrades come in a later sprint).
-        private static BuildingDefinition Building(BuildingId id, string name, NeedId need, bool staffed) =>
+        // OUR-50: capacity per level, seats 3 → 5 → 7. Upgrades (Build doc §4.8 upgrade_cost, e.g.): level 2 for 500 Coins,
+        // level 3 for 1,200, bought in the Shop or from the upgrade suggestion between waves.
+        private static BuildingDefinition Building(BuildingId id, string name, NeedId need, string managerTitle, bool staffed, int unlockAfterWave = 0, int unlockCost = 0) =>
             new BuildingDefinition
             {
                 building = id,
                 displayName = name,
                 need = need,
+                managerTitle = managerTitle,
                 staffedAtStart = staffed,
+                unlockAfterWave = unlockAfterWave,
+                unlockCost = unlockCost,
                 levels = new List<BuildingLevel>
                 {
                     new BuildingLevel { seats = 3 },
-                    new BuildingLevel { seats = 5 },
-                    new BuildingLevel { seats = 7 },
+                    new BuildingLevel { seats = 5, upgradeCost = 500 },
+                    new BuildingLevel { seats = 7, upgradeCost = 1200 },
                 },
             };
 

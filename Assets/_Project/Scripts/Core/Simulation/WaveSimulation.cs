@@ -34,6 +34,10 @@ namespace ResortEmpire.Core
     /// <see cref="ResortGame"/> decides which waves get one.
     /// </para>
     /// <para>
+    /// <b>Energy Speed Up</b> (Build doc §4.6): <see cref="StartSpeedUp"/> makes one need's building serve faster for a
+    /// while, once per wave. Its end is an event in the time-ordered sequence, so it doesn't depend on the frame rate either.
+    /// </para>
+    /// <para>
     /// <b>OUR-38 / OUR-39 need states:</b> each need has a <see cref="NeedState"/> (Build doc §4.4). States are
     /// checked at every event and every <see cref="StateCheckInterval"/> s of wave time (a fixed grid, never at
     /// frame times), so they don't depend on the frame rate either, and right after a Worker move
@@ -76,6 +80,11 @@ namespace ResortEmpire.Core
         /// need gets it (the one whose building has no Worker then); it may answer null, and then nothing happens.
         /// </param>
         /// <param name="buildingForNeed">Sudden rush: the building that serves a need (for <see cref="SuddenRush.Building"/>).</param>
+        /// <param name="vipGroup">
+        /// VIP guests: how many VIP guests join this wave (0: none). Each brings one extra unit of every need in the wave,
+        /// on top of its demand, arriving between <paramref name="vipArrivalTime"/> and that plus
+        /// <paramref name="vipArrivalSpread"/> (VIP i at arrivalTime + i × spread ÷ group).
+        /// </param>
         public WaveSimulation(
             WaveForecast forecast,
             double waveTimer,
@@ -83,7 +92,10 @@ namespace ResortEmpire.Core
             Func<NeedId, double> serviceSpeedForNeed = null,
             WaveSettings settings = null,
             Func<NeedId?> pickRushNeed = null,
-            Func<NeedId, BuildingId> buildingForNeed = null)
+            Func<NeedId, BuildingId> buildingForNeed = null,
+            int vipGroup = 0,
+            double vipArrivalTime = 0,
+            double vipArrivalSpread = 0)
         {
             if (forecast == null) throw new ArgumentNullException(nameof(forecast));
             if (seatsForNeed == null) throw new ArgumentNullException(nameof(seatsForNeed));
@@ -110,7 +122,53 @@ namespace ResortEmpire.Core
                 _needList.Add(queue);
             }
 
+            // VIP guests: their units join every need of the wave, merged into its schedule by arrival time.
+            VipGuestCount = Math.Max(0, vipGroup);
+            if (VipGuestCount > 0)
+            {
+                var times = new double[VipGuestCount];
+                for (int i = 0; i < VipGuestCount; i++)
+                {
+                    times[i] = Math.Min(waveTimer, Math.Max(0, vipArrivalTime) + i * Math.Max(0, vipArrivalSpread) / VipGuestCount);
+                }
+
+                foreach (NeedQueue queue in _needList)
+                {
+                    if (queue.Total > 0) queue.AddUnits(times, vip: true);
+                }
+
+                VipArrivalTime = times[0];
+            }
+
             ReadSpeeds();
+        }
+
+        /// <summary>VIP guests: how many VIP guests are in this wave (0: none).</summary>
+        public int VipGuestCount { get; }
+
+        /// <summary>VIP guests: whether this wave has any.</summary>
+        public bool HasVips => VipGuestCount > 0;
+
+        /// <summary>VIP guests: wave time the first VIP arrives (0 without VIPs).</summary>
+        public double VipArrivalTime { get; }
+
+        /// <summary>VIP guests: whether unit <paramref name="unit"/> (0-based, arrival order) of a need is a VIP's.</summary>
+        public bool IsVipUnit(NeedId need, int unit) =>
+            _needs.TryGetValue(need, out NeedQueue queue) && unit >= 0 && unit < queue.VipUnits.Count && queue.VipUnits[unit];
+
+        /// <summary>VIP guests: the VIPs' unit indices of a need, in arrival order (VIP i's unit is the i-th).</summary>
+        public IReadOnlyList<int> GetVipUnits(NeedId need)
+        {
+            var units = new List<int>();
+            if (_needs.TryGetValue(need, out NeedQueue queue))
+            {
+                for (int i = 0; i < queue.VipUnits.Count; i++)
+                {
+                    if (queue.VipUnits[i]) units.Add(i);
+                }
+            }
+
+            return units;
         }
 
         /// <summary>OUR-38 / OUR-39: a need changed state (need, from, to).</summary>
@@ -153,8 +211,40 @@ namespace ResortEmpire.Core
             CheckStates();
         }
 
+        /// <summary>Energy Speed Up: a need's Speed Up ran out (its building serves at its normal speed again).</summary>
+        public event Action<NeedId> SpeedUpEnded;
+
+        /// <summary>
+        /// Energy Speed Up (Build doc §4.6): from now on, seated units of <paramref name="need"/> progress
+        /// <paramref name="factor"/> times faster for <paramref name="duration"/> seconds of wave time, then at their normal
+        /// speed again. Like a Worker move, the change applies at once to guests already seated. Once per need per wave.
+        /// <see cref="ResortGame.SpeedUp"/> checks the rest (Energy, overload).
+        /// </summary>
+        /// <returns>False for a need that isn't in this wave, or one that already had its Speed Up.</returns>
+        internal bool StartSpeedUp(NeedId need, double factor, double duration)
+        {
+            if (!_needs.TryGetValue(need, out NeedQueue queue) || queue.SpeedUpUsed || factor <= 0 || duration <= 0) return false;
+            queue.StartSpeedUp(Time, factor, duration);
+            CheckStates(); // "catching up" can show in the same moment as the tap, like after a Worker move
+            return true;
+        }
+
+        /// <summary>Energy Speed Up: the need already had its one Speed Up in this wave (running or over).</summary>
+        public bool HasUsedSpeedUp(NeedId need) => _needs.TryGetValue(need, out NeedQueue queue) && queue.SpeedUpUsed;
+
+        /// <summary>Energy Speed Up: one runs on this need right now.</summary>
+        public bool IsSpeedUpActive(NeedId need) => _needs.TryGetValue(need, out NeedQueue queue) && queue.SpeedUpActive;
+
+        /// <summary>Energy Speed Up: seconds of wave time left of the running one (0 when none runs).</summary>
+        public double GetSpeedUpRemaining(NeedId need) =>
+            _needs.TryGetValue(need, out NeedQueue queue) && queue.SpeedUpActive ? Math.Max(0, queue.SpeedUpEnd - Time) : 0;
+
+        /// <summary>Progress per second of one seated unit of <paramref name="need"/> right now, Speed Up included (0 if not in this wave).</summary>
+        public double GetServiceSpeed(NeedId need) => _needs.TryGetValue(need, out NeedQueue queue) ? queue.Speed : 0;
+
         public int WaveIndex { get; }
         public int WaveNumber => WaveIndex + 1;
+
 
         /// <summary>Guests shown arriving (visual; each carries about 2 of the need units). See <see cref="GuestPlan"/>.</summary>
         public int GuestCount { get; }
@@ -299,7 +389,8 @@ namespace ResortEmpire.Core
                 double next = Math.Min(Math.Min(waveTime, _nextStateCheck), ScheduledRushTime);
                 foreach (NeedQueue need in _needList)
                 {
-                    next = Math.Min(next, need.NextEventTime(Time));
+                    // Energy Speed Up: its end is an event too, so a step never runs past it at the boosted speed.
+                    next = Math.Min(next, Math.Min(need.NextEventTime(Time), need.SpeedUpEnd));
                 }
 
                 foreach (NeedQueue need in _needList) need.Progress(next - Time);
@@ -307,6 +398,14 @@ namespace ResortEmpire.Core
 
                 bool any = false;
                 foreach (NeedQueue need in _needList) any |= need.ProcessDueEvents(Time);
+                foreach (NeedQueue need in _needList)
+                {
+                    if (need.EndSpeedUpIfDue(Time))
+                    {
+                        any = true;
+                        SpeedUpEnded?.Invoke(need.Need);
+                    }
+                }
 
                 // Sudden rush: after this moment's arrivals and service ends.
                 if (Time >= ScheduledRushTime - TimeEpsilon)
@@ -348,7 +447,7 @@ namespace ResortEmpire.Core
         {
             foreach (NeedQueue need in _needList)
             {
-                need.Speed = _serviceSpeedForNeed != null ? Math.Max(0, _serviceSpeedForNeed(need.Need)) : 0;
+                need.BaseSpeed = _serviceSpeedForNeed != null ? Math.Max(0, _serviceSpeedForNeed(need.Need)) : 0;
             }
         }
 
@@ -431,6 +530,7 @@ namespace ResortEmpire.Core
                 {
                     // Steady rate demand ÷ waveTimer: unit k arrives at (k + 1) × waveTimer ÷ demand.
                     ArrivalTimes.Add((k + 1) * waveTimer / Total);
+                    VipUnits.Add(false);
                 }
             }
 
@@ -443,13 +543,14 @@ namespace ResortEmpire.Core
             /// Sudden rush: extra units arriving at <paramref name="times"/> (all later than now). Merged into the
             /// schedule so it stays in time order; units already here keep their place.
             /// </summary>
-            public void AddUnits(IReadOnlyList<double> times)
+            public void AddUnits(IReadOnlyList<double> times, bool vip = false)
             {
                 foreach (double time in times)
                 {
                     int index = Arrived;
                     while (index < ArrivalTimes.Count && ArrivalTimes[index] <= time) index++;
                     ArrivalTimes.Insert(index, time);
+                    VipUnits.Insert(index, vip);
                     Total++;
                 }
             }
@@ -488,12 +589,47 @@ namespace ResortEmpire.Core
                 return waiting;
             }
             public List<double> ArrivalTimes { get; } = new List<double>();
+
+            /// <summary>VIP guests: whether each unit (same order as <see cref="ArrivalTimes"/>) is a VIP's.</summary>
+            public List<bool> VipUnits { get; } = new List<bool>();
             public int Arrived { get; private set; }
             public int Seated => _remaining.Count;
             public int Served { get; private set; }
 
-            /// <summary>Progress per second of each seated unit (OUR-46 / OUR-47).</summary>
-            public double Speed { get; set; }
+            /// <summary>Progress per second of each seated unit with a Worker or without (OUR-46 / OUR-47), before any Speed Up.</summary>
+            public double BaseSpeed { get; set; }
+
+            /// <summary>Progress per second of each seated unit right now: <see cref="BaseSpeed"/>, times the Speed Up factor while one runs.</summary>
+            public double Speed => SpeedUpActive ? BaseSpeed * _speedUpFactor : BaseSpeed;
+
+            private double _speedUpFactor = 1;
+
+            /// <summary>Energy Speed Up: used on this need in this wave (once per building per wave).</summary>
+            public bool SpeedUpUsed { get; private set; }
+
+            /// <summary>Energy Speed Up: running now.</summary>
+            public bool SpeedUpActive { get; private set; }
+
+            /// <summary>Energy Speed Up: wave time it ends (infinity when none runs).</summary>
+            public double SpeedUpEnd { get; private set; } = double.PositiveInfinity;
+
+            public void StartSpeedUp(double now, double factor, double duration)
+            {
+                SpeedUpUsed = true;
+                SpeedUpActive = true;
+                _speedUpFactor = factor;
+                SpeedUpEnd = now + duration;
+            }
+
+            /// <returns>True when a running Speed Up ended at <paramref name="now"/>.</returns>
+            public bool EndSpeedUpIfDue(double now)
+            {
+                if (!SpeedUpActive || now < SpeedUpEnd - TimeEpsilon) return false;
+                SpeedUpActive = false;
+                _speedUpFactor = 1;
+                SpeedUpEnd = double.PositiveInfinity;
+                return true;
+            }
 
             /// <summary>FIFO of units waiting for a seat, as their arrival times.</summary>
             public Queue<double> Waiting { get; } = new Queue<double>();

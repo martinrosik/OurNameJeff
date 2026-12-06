@@ -69,8 +69,9 @@ namespace ResortEmpire.Tests
         [UnityTest]
         public IEnumerator ABuildingWithoutAViewOnTheIslandDoesNotFreezeTheWave()
         {
-            // The Pool joins the config, but the scene has no picture of it (the scene wasn't rebuilt).
+            // The Pool is on the island from the start, but the scene has no picture of it (as if it wasn't rebuilt).
             GameConfig config = CopyOfShippedConfig();
+            config.buildings.RemoveAll(b => b.building == BuildingId.Pool);
             config.buildings.Add(new BuildingDefinition
             {
                 building = BuildingId.Pool,
@@ -80,6 +81,7 @@ namespace ResortEmpire.Tests
                 levels = new List<BuildingLevel> { new BuildingLevel { seats = 3 } },
             });
             config.waves[0].relax = 4;
+            Object.DestroyImmediate(_island.GetView(BuildingId.Pool).gameObject);
             PlayWith(config);
             Assert.IsNull(_island.GetView(BuildingId.Pool), "The scene really has no Pool view.");
 
