@@ -55,7 +55,7 @@ namespace ResortEmpire.Tests
             foreach (BuildingDefinition building in _config.buildings)
             {
                 CollectionAssert.AreEqual(new[] { 3, 5, 7 }, building.levels.Select(l => l.seats), $"{building.building}: UI doc S5 seats.");
-                CollectionAssert.AreEqual(new[] { 0, 500, 1200 }, building.levels.Select(l => l.cost), $"{building.building}: Build doc upgrade_cost.");
+                CollectionAssert.AreEqual(new[] { 0, 500, 1200 }, building.levels.Select(l => l.upgradeCost), $"{building.building}: Build doc upgrade_cost.");
             }
 
             Assert.AreEqual(0, _config.GetBuilding(BuildingId.Reception).unlockCost, "On the island from the start.");
@@ -185,7 +185,7 @@ namespace ResortEmpire.Tests
         public void ABuildingNotOnTheIslandCannotBeUpgraded()
         {
             var game = NewGame(100_000);
-            Assert.AreEqual(UpgradeResult.BuildingNotOnIsland, game.UpgradeBuilding(BuildingId.Pool));
+            Assert.AreEqual(UpgradeResult.NotOnIsland, game.UpgradeBuilding(BuildingId.Pool));
             Assert.AreEqual(100_000, game.Coins);
         }
 
@@ -233,7 +233,7 @@ namespace ResortEmpire.Tests
             foreach (BuildingDefinition building in _config.buildings)
             {
                 building.unlockCost = 0;
-                foreach (BuildingLevel level in building.levels) level.cost = 0;
+                foreach (BuildingLevel level in building.levels) level.upgradeCost = 0;
             }
 
             _config.managers.hireCost = 0;
@@ -251,13 +251,13 @@ namespace ResortEmpire.Tests
             StringAssert.Contains("hireCost", Errors());
             _config.managers.hireCost = 800;
 
-            _config.GetBuilding(BuildingId.Restaurant).levels[1].cost = -5;
-            StringAssert.Contains("Restaurant level 2: cost", Errors());
-            _config.GetBuilding(BuildingId.Restaurant).levels[1].cost = 500;
+            _config.GetBuilding(BuildingId.Restaurant).levels[1].upgradeCost = -5;
+            StringAssert.Contains("Restaurant level 2: upgradeCost", Errors());
+            _config.GetBuilding(BuildingId.Restaurant).levels[1].upgradeCost = 500;
 
-            _config.GetBuilding(BuildingId.Restaurant).levels[0].cost = 100;
+            _config.GetBuilding(BuildingId.Restaurant).levels[0].upgradeCost = 100;
             StringAssert.Contains("every building starts at level 1", Errors());
-            _config.GetBuilding(BuildingId.Restaurant).levels[0].cost = 0;
+            _config.GetBuilding(BuildingId.Restaurant).levels[0].upgradeCost = 0;
 
             _config.GetBuilding(BuildingId.Pool).unlockCost = -1;
             StringAssert.Contains("Pool: unlockCost", Errors());

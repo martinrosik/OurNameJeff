@@ -18,7 +18,7 @@ namespace ResortEmpire.UI
     /// </list>
     /// Short of Coins a button stays, greyed, with what is missing: the player sees what they are saving for, never a
     /// locked mystery. Coins only, no real money (the UI doc keeps IAP out of the prototype). The top bar's Coins pill and
-    /// the "Restaurant upgraded" toast stay above the card's dim, so a purchase shows at once. The card closes itself when
+    /// the "Restaurant: 5 seats now!" toast stay above the card's dim, so a purchase shows at once. The card closes itself when
     /// the wave starts, and the Tutorial scene hides the button (<see cref="GreyboxUI.ShopAvailable"/>).
     /// </summary>
     internal sealed class ShopView

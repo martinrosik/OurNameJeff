@@ -99,7 +99,7 @@ namespace ResortEmpire.Tests
             Assert.AreEqual("You have 1,500 Coins", Shop.BalanceText);
             Assert.AreEqual(5, restaurant.ShownSeats, "Five seat squares on the island.");
             Assert.AreEqual("5 seats", Shop.GetSeatsText(BuildingId.Restaurant));
-            Assert.AreEqual("Restaurant upgraded: 5 seats", _ui.StateToast.Title);
+            Assert.AreEqual("Restaurant: 5 seats now!", _ui.StateToast.Title);
             Assert.IsTrue(Shop.IsOpen, "The card stays open for the next purchase.");
             StringAssert.StartsWith("UPGRADE TO 7 SEATS\n<size=75%>1,200 Coins", Label(Shop.GetUpgradeButton(BuildingId.Restaurant)));
 

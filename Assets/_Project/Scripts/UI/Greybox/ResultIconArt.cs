@@ -3,7 +3,8 @@ using UnityEngine;
 namespace ResortEmpire.UI
 {
     /// <summary>
-    /// Wave Complete breakdown icons: a check in a circle ("went great") and a warning triangle ("needs improvement"),
+    /// Wave Complete breakdown icons: a check in a circle ("went great"), a warning triangle ("needs improvement") and an
+    /// up arrow in a circle (OUR-30 "next upgrade"), plus a right arrow for the S5 before/after (OUR-52),
     /// drawn once at runtime as white outlines so <see cref="WaveCompleteView"/> can tint them, and sharp at any scale.
     /// Shapes follow a 24-unit icon grid (2-unit strokes, round ends); replaced by real art in the art pass.
     /// </summary>
@@ -16,12 +17,16 @@ namespace ResortEmpire.UI
 
         private static Sprite _check;
         private static Sprite _warning;
+        private static Sprite _upgrade;
+        private static Sprite _arrow;
 
         public static Sprite Check => _check != null ? _check : _check = Draw("ResultIcon_Check", IsCheck);
         public static Sprite Warning => _warning != null ? _warning : _warning = Draw("ResultIcon_Warning", IsWarning);
+        public static Sprite Upgrade => _upgrade != null ? _upgrade : _upgrade = Draw("ResultIcon_Upgrade", IsUpgrade);
+        public static Sprite Arrow => _arrow != null ? _arrow : _arrow = Draw("ResultIcon_Arrow", IsArrow);
 
         private static bool IsCheck(Vector2 p) =>
-            Mathf.Abs(Vector2.Distance(p, new Vector2(12f, 12f)) - 10f) <= HalfStroke
+            IsOnCircle(p)
             || IsOnSegment(p, new Vector2(9f, 12f), new Vector2(11f, 14f))
             || IsOnSegment(p, new Vector2(11f, 14f), new Vector2(15f, 10f));
 
@@ -34,6 +39,20 @@ namespace ResortEmpire.UI
                 || IsOnSegment(p, new Vector2(12f, 9.5f), new Vector2(12f, 13.5f))
                 || IsOnSegment(p, new Vector2(12f, 17f), new Vector2(12f, 17f));
         }
+
+        private static bool IsUpgrade(Vector2 p) =>
+            IsOnCircle(p)
+            || IsOnSegment(p, new Vector2(12f, 17f), new Vector2(12f, 7f))
+            || IsOnSegment(p, new Vector2(8.5f, 10.5f), new Vector2(12f, 7f))
+            || IsOnSegment(p, new Vector2(15.5f, 10.5f), new Vector2(12f, 7f));
+
+        private static bool IsArrow(Vector2 p) =>
+            IsOnSegment(p, new Vector2(3f, 12f), new Vector2(20f, 12f))
+            || IsOnSegment(p, new Vector2(14f, 6f), new Vector2(20f, 12f))
+            || IsOnSegment(p, new Vector2(14f, 18f), new Vector2(20f, 12f));
+
+        /// <summary>Within half a stroke of the icon's round outline (radius 10 around the grid's center).</summary>
+        private static bool IsOnCircle(Vector2 p) => Mathf.Abs(Vector2.Distance(p, new Vector2(12f, 12f)) - 10f) <= HalfStroke;
 
         /// <summary>Within half a stroke of the segment a–b (grid units, y down), which gives round ends and joins.</summary>
         private static bool IsOnSegment(Vector2 p, Vector2 a, Vector2 b)

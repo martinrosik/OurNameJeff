@@ -25,6 +25,24 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
 - **OUR-37, OUR-38, OUR-39**: Wave Needs Panel with "queue growing" and "catching up"
 - **OUR-45**: moving Workers
 - **OUR-40** and the wave evaluation: Wave Complete with rating stars, Wave Satisfaction % and Guests served
+- **OUR-30**: Wave Complete breaks the result down ("What went well / Needs improvement") and ends with the motivation
+  for the next upgrade, "Next upgrade: more seats at the Restaurant", for the need that was in BOTTLENECK longest
+  (Build doc AC6, `WaveBreakdown.UpgradeNeed`). No line when no need was in BOTTLENECK (then a Worker, not seats, is
+  the fix), when that building is at its last level, or after the last wave (`ResortGame.UpgradeCandidate`)
+- **OUR-51**: after CLAIM REWARDS on Wave Complete, the S5 card suggests upgrading that worst-performing building and says
+  why ("Its Food queue was too long for 34 s of the wave", `ResortGame.UpgradeSuggestion`, `UpgradeSuggestionView`).
+  It is the same building as the Wave Complete line, so only one with a higher level is suggested. It waits before the next wave; **LATER** or Welcome Guests close
+  it. Off in the tutorial (its own Continue)
+- **OUR-52**: the S5 card compares the building before and after the suggested upgrade: "NOW 3 seats -> AFTER
+  UPGRADE 5 seats" (after in green) and "+2 guests served at the same time.", from the config's levels
+  (`BuildingRuntime.NextLevelSeats`). Seats only: a prototype upgrade changes nothing else (UI doc S5). The arrow is
+  drawn at runtime (`ResultIconArt.Arrow`): LiberationSans SDF has no arrow glyph
+- **OUR-53**: **UPGRADE NOW** on the S5 card raises the building one level (`ResortGame.UpgradeBuilding`): seats
+  3 -> 5 -> 7 from the next wave on, the island's seat squares grow at once, and a toast says "Restaurant: 5 seats
+  now!". Between waves only (WR6), never past the config's last level. It costs the level's Coins (500 / 1,200,
+  `upgradeCost` in the config's building levels, Build doc §4.8), the same price as in the Shop (see **OUR-20 Shop**):
+  the card says "Cost: 500 Coins". A player who is short still gets the card, with "Cost: 500 Coins · Missing: 200
+  Coins" and UPGRADE NOW greyed (`UpgradeResult.NotEnoughCoins`); LATER works as before
 - **Wave difficulty**: every wave is harder than the one before it (`WaveProgression`)
 - **Tutorial**: a practice wave with speech bubbles in `Tutorial.unity`, then the real game (see [Tutorial](#tutorial))
 - **Guest mood bubbles**: a guest walking out of a building shows a smile, flat face or frown for 2 s, from its delay
@@ -74,11 +92,13 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
   `managers.hireCost` Coins (UI doc S5 e.g. 800); short of Coins the sheet still shows HIRE CHEF, greyed, with
   "Missing: 500 Coins" (`ManagerHireResult.NotEnoughCoins`). The Shop offers the same hire.
 - **OUR-20 Shop**: where the Coins are spent, between waves only (WR6). **SHOP** in the forecast panel opens a card
-  (`ShopView`) with one row per building on the island: **UPGRADE TO 5 SEATS** for the next level's price (`cost` in
-  the config's building `levels`: 3 → 5 → 7 seats for 500 / 1,200 Coins, Build doc upgrade_cost) or MAX LEVEL, and
+  (`ShopView`) with one row per building on the island: **UPGRADE TO 5 SEATS** for the next level's price
+  (`upgradeCost` in the config's building `levels`: 3 → 5 → 7 seats for 500 / 1,200 Coins, Build doc upgrade_cost) or
+  MAX LEVEL, and
   **HIRE CHEF**. Short of Coins a button stays, greyed, with "Missing: 200 Coins". An upgrade
-  (`ResortGame.UpgradeBuilding`, `UpgradeResult`) adds seats only: no speed (that is Energy) and no Resort Value (the
-  docs give no number). The seat squares grow at once, a toast says "Restaurant upgraded: 5 seats", and the next wave
+  (`ResortGame.UpgradeBuilding`, `UpgradeResult`, the same one the S5 card buys, see **OUR-53**) adds seats only: no
+  speed (that is Energy) and no Resort Value (the docs give no number). The seat squares grow at once, a toast says
+  "Restaurant: 5 seats now!", and the next wave
   seats more guests at a time. The card opens under the top bar, so the Coins pill changes in view; the wave closes
   it; the Tutorial scene hides SHOP (`GreyboxUI.ShopAvailable`). Coins only, no real money: the UI doc keeps
   "Shop / IAP" out of the prototype (design-conflicts row 14). Tests in `ShopTests` and `ShopScreenTests`.

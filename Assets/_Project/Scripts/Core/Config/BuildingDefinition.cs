@@ -47,7 +47,7 @@ namespace ResortEmpire.Core
         [Tooltip("capacity: guests served at the same time (not per second). Shown as seat squares on the building.")]
         [Min(1)] public int seats = 3;
 
-        [Tooltip("Coins to upgrade to this level from the one below (Build doc upgrade_cost: Lv1→2 500, Lv2→3 1,200, e.g.). Level 1 is where every building starts: 0.")]
-        [Min(0)] public int cost;
+        [Tooltip("Coins to upgrade to this level from the one below (Build doc §4.8 upgrade_cost: level 2 500, level 3 1,200, e.g.). Level 1 is where every building starts: 0.")]
+        [Min(0)] public int upgradeCost;
     }
 }

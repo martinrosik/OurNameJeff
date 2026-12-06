@@ -15,7 +15,8 @@ namespace ResortEmpire.UI
     /// </list>
     /// Area unlock (S9): green "Pool is open! +1 Worker" once a building is unlocked.
     /// Managers: gold "Chef hired! Restaurant 1.2x faster" once a Manager is hired.
-    /// OUR-20 Shop: green "Restaurant upgraded: 5 seats" once a building goes up a level.
+    /// Building upgrades: green "Restaurant: 5 seats now!" once a building goes up a level, bought in the Shop or
+    /// from the upgrade suggestion.
     /// It sits in the top bar over the status pill, fades after a few seconds. Never a countdown or a satisfaction number
     /// (Build doc §4.4).
     /// </summary>
@@ -103,10 +104,10 @@ namespace ResortEmpire.UI
                     Show(GameText.ManagerHired(building, game.Config.managers), string.Empty, GreyboxPalette.StarEarnedOutline);
                 }
 
-                // OUR-20 Shop: a level above the one seen a frame ago was just bought (a new building starts where it is).
+                // Building upgrades: a level above the one seen a frame ago was just bought (a new building starts where it is).
                 if (_knownLevels.TryGetValue(building.Id, out int knownLevel) && building.Level > knownLevel)
                 {
-                    Show(GameText.Upgraded(building), string.Empty, GreyboxPalette.WorkerOn);
+                    Show(GameText.Upgraded(game, building), string.Empty, GreyboxPalette.WorkerOn);
                 }
 
                 _knownLevels[building.Id] = building.Level;

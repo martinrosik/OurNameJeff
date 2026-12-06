@@ -18,6 +18,10 @@ namespace ResortEmpire.Game
         public static string Building(ResortGame game, BuildingId building) =>
             game.Config.GetBuilding(building)?.displayName ?? building.ToString();
 
+        /// <summary>The name of the building that serves <paramref name="need"/>, or the need's name when no building does.</summary>
+        private static string BuildingForNeed(ResortGame game, NeedId need) =>
+            game.Config.GetBuildingForNeed(need) is BuildingDefinition building ? Building(game, building.building) : Need(game, need);
+
         /// <summary>OUR-38: "! Beach Bar queue growing".</summary>
         public static string QueueGrowing(ResortGame game, BuildingId building) => $"! {Building(game, building)} queue growing";
 
@@ -71,10 +75,8 @@ namespace ResortEmpire.Game
                 default: lines = UnhappyComments; break;
             }
 
-            BuildingDefinition building = game.Config.GetBuildingForNeed(need);
-            string place = building != null ? Building(game, building.building) : Need(game, need);
             string line = lines[(number % lines.Length + lines.Length) % lines.Length];
-            return $"\"{string.Format(line, place)}\"";
+            return $"\"{string.Format(line, BuildingForNeed(game, need))}\"";
         }
 
         /// <summary>Sudden rush (Build doc §4.6): "Sudden rush at Beach Bar!".</summary>
@@ -294,6 +296,9 @@ namespace ResortEmpire.Game
         /// <summary>"Food capacity needs improvement".</summary>
         public static string NeedsCapacity(ResortGame game, IReadOnlyList<NeedId> needs) => $"{JoinNeeds(game, needs)} capacity needs improvement";
 
+        /// <summary>OUR-30: the motivation for the next upgrade, "Next upgrade: more seats at the Restaurant".</summary>
+        public static string NextUpgrade(ResortGame game, NeedId need) => $"Next upgrade: more seats at the {BuildingForNeed(game, need)}";
+
         /// <summary>"Food", "Rooms & Drinks", "Rooms, Drinks & Food".</summary>
         private static string JoinNeeds(ResortGame game, IReadOnlyList<NeedId> needs)
         {
@@ -322,6 +327,10 @@ namespace ResortEmpire.Game
         /// <summary>UI doc S5's "not affordable" state: "Missing: 400 Coins".</summary>
         public static string Missing(int coinsShort) => $"Missing: {Coins(coinsShort)} Coins";
 
+        /// <summary>A card's price line: "Cost: 1,200 Coins", or "Cost: 1,200 Coins · Missing: 400 Coins" when short; "Cost: Free" for 0.</summary>
+        public static string CostLine(int cost, int coins) =>
+            cost <= 0 ? UnlockCostFree : coins >= cost ? $"Cost: {Coins(cost)} Coins" : $"Cost: {Coins(cost)} Coins · {Missing(cost - coins)}";
+
         // Shop (OUR-20): spending Coins between waves on seats (UI doc S5: 3 to 5 to 7 seats, the price, "Missing: 400
         // Coins") and on Managers (Build doc §5.3.2: one decision from one wallet).
         public const string ShopLabel = "SHOP";
@@ -335,12 +344,10 @@ namespace ResortEmpire.Game
         public static string ShopSeats(BuildingRuntime building) => $"{building.Seats} seats{ManagerSuffix(building)}";
 
         /// <summary>The Shop's upgrade button: "UPGRADE TO 5 SEATS" over "500 Coins" (or "Missing: ..."); "MAX LEVEL" at the top.</summary>
-        public static string ShopUpgrade(BuildingRuntime building, int cost, int coins)
-        {
-            if (building.Level >= building.Definition.levels.Count) return $"{MaxLevelLabel}\n<size=75%>{building.Seats} seats</size>";
-            int nextSeats = building.Definition.GetLevel(building.Level + 1).seats;
-            return $"UPGRADE TO {nextSeats} SEATS\n<size=75%>{Price(cost, coins)}</size>";
-        }
+        public static string ShopUpgrade(BuildingRuntime building, int cost, int coins) =>
+            building.HasNextLevel
+                ? $"UPGRADE TO {building.NextLevelSeats} SEATS\n<size=75%>{Price(cost, coins)}</size>"
+                : $"{MaxLevelLabel}\n<size=75%>{building.Seats} seats</size>";
 
         /// <summary>The Shop's Manager button: "HIRE CHEF" over "800 Coins · 1.2x faster"; "CHEF HIRED" once hired.</summary>
         public static string ShopManager(BuildingRuntime building, ManagerSettings managers, int cost, int coins)
@@ -351,9 +358,6 @@ namespace ResortEmpire.Game
                 ? $"{title} HIRED\n<size=75%>{faster}</size>"
                 : $"HIRE {title}\n<size=75%>{Price(cost, coins)} · {faster}</size>";
         }
-
-        /// <summary>Toast after an upgrade: "Restaurant upgraded: 5 seats".</summary>
-        public static string Upgraded(BuildingRuntime building) => $"{building.Definition.displayName} upgraded: {building.Seats} seats";
 
         // Resort Value: the status number in the top bar, and what a wave added on Wave Complete.
         public const string ResortValueLabel = "Resort Value";
@@ -390,9 +394,8 @@ namespace ResortEmpire.Game
         public const string UnlockIncludesWorker = "Includes: 1 Worker";
         public const string UnlockCostFree = "Cost: Free";
 
-        /// <summary>"Cost: 1,200 Coins", or "Cost: 1,200 Coins · Missing: 400 Coins" when short; "Cost: Free" for 0.</summary>
-        public static string UnlockCost(int cost, int coins) =>
-            cost <= 0 ? UnlockCostFree : coins >= cost ? $"Cost: {Coins(cost)} Coins" : $"Cost: {Coins(cost)} Coins · {Missing(cost - coins)}";
+        /// <summary>S9: "Cost: 1,200 Coins", or "Cost: 1,200 Coins · Missing: 400 Coins" when short; "Cost: Free" for 0.</summary>
+        public static string UnlockCost(int cost, int coins) => CostLine(cost, coins);
         public const string UnlockLaterNote = "Later: tap the construction site on the island.";
         public const string ConstructionSiteLabel = "Tap to unlock";
 
@@ -418,6 +421,33 @@ namespace ResortEmpire.Game
 
         /// <summary>Toast in the top bar once it's unlocked: "Pool is open! +1 Worker". Short, so it fits the toast on a narrow screen too.</summary>
         public static string Unlocked(ResortGame game, BuildingId building) => $"{Building(game, building)} is open! +1 Worker";
+
+        // OUR-51 (UI doc S5): the upgrade suggestion for the worst-performing building, right after Wave Complete.
+        public const string UpgradeSuggestionBadge = "UPGRADE";
+        public const string UpgradeNowLabel = "UPGRADE NOW";
+        public const string UpgradeLaterLabel = "LATER";
+        public const string UpgradeBeforeLabel = "NOW";
+        public const string UpgradeAfterLabel = "AFTER UPGRADE";
+
+        /// <summary>"Upgrade the Restaurant".</summary>
+        public static string UpgradeSuggestionTitle(ResortGame game, BuildingId building) => $"Upgrade the {Building(game, building)}";
+
+        /// <summary>S5: "Cost: 500 Coins", or "Cost: 500 Coins · Missing: 200 Coins" when short (Build doc §4.8 upgrade_cost).</summary>
+        public static string UpgradeCost(int cost, int coins) => CostLine(cost, coins);
+
+        /// <summary>OUR-53: toast in the top bar once it's upgraded, "Restaurant: 5 seats now!". Short, so the Energy pill doesn't cover it.</summary>
+        public static string Upgraded(ResortGame game, BuildingRuntime building) => $"{Building(game, building.Id)}: {Seats(building.Seats)} now!";
+
+        /// <summary>OUR-52: one side of the S5 before/after, "3 seats" or "1 seat".</summary>
+        public static string Seats(int seats) => seats == 1 ? "1 seat" : $"{seats} seats";
+
+        /// <summary>OUR-52: what the extra seats do, "+2 guests served at the same time."</summary>
+        public static string UpgradeSuggestionBenefit(BuildingRuntime building) =>
+            $"+{building.NextLevelSeats - building.Seats} guests served at the same time.";
+
+        /// <summary>"Its Food queue was too long for 34 s of the wave." Rounded up, so a short bottleneck never reads 0 s.</summary>
+        public static string UpgradeSuggestionReason(ResortGame game, NeedId need, double bottleneckSeconds) =>
+            $"Its {Need(game, need)} queue was too long for {(int)Math.Ceiling(bottleneckSeconds - 1e-6)} s of the wave.";
 
         // VIP guests (OUR-8): the offer before a wave, the VIPs arriving in it and their own result on Wave Complete.
         public const string VipAcceptLabel = "ACCEPT";

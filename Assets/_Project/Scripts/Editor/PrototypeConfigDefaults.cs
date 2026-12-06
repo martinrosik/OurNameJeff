@@ -151,7 +151,7 @@ namespace ResortEmpire.Editor
             new NeedDefinition { need = id, displayName = name };
 
         // OUR-50: capacity per level, seats 3 → 5 → 7. Upgrades (Build doc §4.8 upgrade_cost, e.g.): level 2 for 500 Coins,
-        // level 3 for 1,200, bought in the Shop between waves.
+        // level 3 for 1,200, bought in the Shop or from the upgrade suggestion between waves.
         private static BuildingDefinition Building(BuildingId id, string name, NeedId need, string managerTitle, bool staffed, int unlockAfterWave = 0, int unlockCost = 0) =>
             new BuildingDefinition
             {
@@ -164,9 +164,9 @@ namespace ResortEmpire.Editor
                 unlockCost = unlockCost,
                 levels = new List<BuildingLevel>
                 {
-                    new BuildingLevel { seats = 3, cost = 0 },
-                    new BuildingLevel { seats = 5, cost = 500 },
-                    new BuildingLevel { seats = 7, cost = 1200 },
+                    new BuildingLevel { seats = 3 },
+                    new BuildingLevel { seats = 5, upgradeCost = 500 },
+                    new BuildingLevel { seats = 7, upgradeCost = 1200 },
                 },
             };
 

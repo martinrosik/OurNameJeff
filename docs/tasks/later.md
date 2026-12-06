@@ -32,10 +32,11 @@ the forecast doesn't show it.
 ## Upgrades (S5) and unlocks (S9) (Build doc §4.8)
 
 - **Upgrades, unlocks and Managers** are built and cost Coins (see docs/development.md "OUR-20 Shop", "Area unlock",
-  "Managers"). Still missing:
-  - S5's suggestion: after Wave Complete, offer the building that was overloaded longest (AC6), with its upgrade.
-  - Upgrading from a tap on the building between waves (today only the Shop sells upgrades; the building's sheet
-    sells its Manager).
+  "Managers", "OUR-53"). Seats 3 → 5 → 7 for 500 / 1,200 Coins, only between waves (WR6), bought in the Shop or from
+  S5's suggestion after Wave Complete (OUR-51, `UpgradeSuggestionView`, with the seats before/after, OUR-52). Still
+  missing:
+  - Upgrading from a tap on the building between waves (today the Shop and the S5 card sell upgrades; the building's
+    sheet sells its Manager).
   - Resort Value from an upgrade or unlock: the docs give no number.
 
 ## Pause and save (Build doc §4.3, AC5)
