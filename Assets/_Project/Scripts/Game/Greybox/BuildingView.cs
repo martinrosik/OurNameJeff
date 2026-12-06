@@ -16,6 +16,8 @@ namespace ResortEmpire.Game
     /// <item><b>OUR-34 queue</b>: one small dot per guest waiting for a seat, 2 rows of 6, then "+N".</item>
     /// <item><b>OUR-38 / OUR-39 state</b>: a red glow around the building (and red queue dots) while it is in
     /// BOTTLENECK, a green glow while it is RECOVERING ("catching up"); nothing when it is calm.</item>
+    /// <item><b>New Worker</b>: right after an area unlock the "W" badge blinks and pulses for a few seconds, with
+    /// "New Worker!" under the name, so the player notices the extra Worker.</item>
     /// </list>
     /// </summary>
     public sealed class BuildingView : MonoBehaviour
@@ -135,6 +137,7 @@ namespace ResortEmpire.Game
             // Area unlock (S9): once it can be unlocked, it shows as a construction site the player can tap.
             BuildingRuntime runtime = game.GetBuilding(building);
             bool isOnIsland = runtime != null;
+            TrackUnlock(game, runtime);
             IsConstructionSite = !isOnIsland && game.IsUnlockReached(building);
             bool visible = isOnIsland || IsConstructionSite;
             if (gameObject.activeSelf != visible) gameObject.SetActive(visible);
@@ -155,6 +158,80 @@ namespace ResortEmpire.Game
             // The queue squares show the guests at the building beyond its seats, the same number as the needs panel (OUR-37).
             ShowQueue(waiting ?? game.GetNeedStatus(runtime.Need).Waiting);
             ShowWorker(runtime.HasWorker);
+            ShowNewWorker(runtime.HasWorker);
+        }
+
+        /// <summary>New Worker: seconds the Worker badge blinks after the building is unlocked with its new Worker.</summary>
+        internal const float NewWorkerSeconds = 4f;
+        private const float NewWorkerBlinksPerSecond = 2.5f;
+        private const float NewWorkerPulse = 0.3f;
+
+        private ResortGame _trackedGame;
+        private bool _wasOnIsland;
+        private float _newWorkerAge = float.MaxValue;
+        private Vector3? _badgeScale;
+
+        /// <summary>
+        /// New Worker: the building was just unlocked and its new Worker stands here. The "W" badge blinks and pulses and
+        /// "New Worker!" shows under the name for <see cref="NewWorkerSeconds"/>, so the player sees the extra Worker and
+        /// where it is. It stops early once that Worker moves away.
+        /// </summary>
+        public bool IsShowingNewWorker => _newWorkerAge < NewWorkerSeconds;
+
+        /// <summary>
+        /// New Worker: starts the highlight when the building joins the island during the same game (an unlock), not when
+        /// a game starts or comes back from the tutorial with it already there.
+        /// </summary>
+        private void TrackUnlock(ResortGame game, BuildingRuntime runtime)
+        {
+            bool isOnIsland = runtime != null;
+            if (game != _trackedGame)
+            {
+                _trackedGame = game;
+                StopNewWorker();
+            }
+            else if (isOnIsland && !_wasOnIsland && runtime.HasWorker)
+            {
+                _newWorkerAge = 0f;
+            }
+
+            _wasOnIsland = isOnIsland;
+        }
+
+        private void ShowNewWorker(bool hasWorker)
+        {
+            if (!IsShowingNewWorker) return;
+            if (!hasWorker)
+            {
+                StopNewWorker(); // the new Worker went elsewhere; the badge shows "-" as usual
+                return;
+            }
+
+            _newWorkerAge += Time.deltaTime;
+            if (!IsShowingNewWorker)
+            {
+                StopNewWorker();
+                return;
+            }
+
+            // Blink between the Worker green and white, and pulse the badge a little bigger.
+            float wave = Mathf.Abs(Mathf.Sin(_newWorkerAge * Mathf.PI * NewWorkerBlinksPerSecond));
+            workerBadge.color = Color.Lerp(GreyboxPalette.WorkerOn, Color.white, wave);
+            workerLabel.color = Color.Lerp(Color.white, GreyboxPalette.WorkerOn, wave);
+            _badgeScale ??= workerBadge.transform.localScale;
+            workerBadge.transform.localScale = _badgeScale.Value * (1f + NewWorkerPulse * wave);
+
+            statusLabel.text = GameText.NewWorkerLabel;
+            statusLabel.color = GreyboxPalette.WorkerOn;
+            if (statusBacking != null) statusBacking.enabled = true;
+        }
+
+        private void StopNewWorker()
+        {
+            _newWorkerAge = float.MaxValue;
+            if (workerLabel != null) workerLabel.color = Color.white;
+            if (_badgeScale.HasValue && workerBadge != null) workerBadge.transform.localScale = _badgeScale.Value;
+            // The badge color and the status line come back from ShowWorker on the next refresh.
         }
 
         /// <summary>

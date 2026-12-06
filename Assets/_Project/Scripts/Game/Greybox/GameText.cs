@@ -101,6 +101,9 @@ namespace ResortEmpire.Game
         public const string WorkerBadge = "W";
         public const string NoWorkerBadge = "-";
 
+        /// <summary>New Worker: under the name of a building just unlocked, while its Worker badge blinks.</summary>
+        public const string NewWorkerLabel = "New Worker!";
+
         public static string Status(ResortGame game)
         {
             int wave = game.CurrentWaveIndex + 1;
@@ -330,8 +333,8 @@ namespace ResortEmpire.Game
             }
         }
 
-        /// <summary>Toast over the island once it's unlocked: "Pool is open! It came with 1 Worker."</summary>
-        public static string Unlocked(ResortGame game, BuildingId building) => $"{Building(game, building)} is open! It came with 1 Worker.";
+        /// <summary>Toast in the top bar once it's unlocked: "Pool is open! +1 Worker". Short, so the Energy pill doesn't cover it.</summary>
+        public static string Unlocked(ResortGame game, BuildingId building) => $"{Building(game, building)} is open! +1 Worker";
 
         // VIP guests (OUR-8): the offer before a wave, the VIPs arriving in it and their own result on Wave Complete.
         public const string VipAcceptLabel = "ACCEPT";

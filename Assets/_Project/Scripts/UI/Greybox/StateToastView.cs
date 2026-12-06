@@ -13,7 +13,7 @@ namespace ResortEmpire.UI
     /// <item>BOTTLENECK: red "! Beach Bar queue growing" with a guest quote ("Drinks takes a bit too long.");</item>
     /// <item>RECOVERING: green "Beach Bar is catching up", in the same frame as the Worker move that caused it.</item>
     /// </list>
-    /// Area unlock (S9): green "Pool is open! It came with 1 Worker." once a building is unlocked.
+    /// Area unlock (S9): green "Pool is open! +1 Worker" once a building is unlocked.
     /// It sits in the top bar, fades after a few seconds. Never a countdown or a satisfaction number (Build doc §4.4).
     /// </summary>
     internal sealed class StateToastView
