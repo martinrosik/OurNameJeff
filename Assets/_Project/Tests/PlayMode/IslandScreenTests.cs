@@ -908,6 +908,74 @@ namespace ResortEmpire.Tests
             }
         }
 
+        /// <summary>OUR-51: plays wave 1 with a big Food demand on the empty Restaurant (its queue needs minutes) to Wave Complete.</summary>
+        private IEnumerator FinishAWaveWithALongFoodQueue()
+        {
+            Game.StartWave();
+            Game.Tick(Game.Config.wave.incomingDuration + Game.Config.wave.waveTimer + 600);
+            yield return null;
+            _island.Guests.FastForward(600f);
+            yield return null;
+            yield return null;
+            Assert.AreEqual(GamePhase.WaveComplete, Game.Phase);
+        }
+
+        [UnityTest]
+        public IEnumerator OUR51_AfterContinueTheCardSuggestsTheWorstBuildingAndLaterClosesIt()
+        {
+            int savedFood = Game.Config.waves[0].food;
+            Game.Config.waves[0].food = 30; // a big Food demand on the empty Restaurant
+            try
+            {
+                yield return FinishAWaveWithALongFoodQueue();
+                Assert.IsFalse(_ui.UpgradeSuggestion.IsVisible, "Wave Complete comes first.");
+
+                _ui.WaveComplete.ContinueButton.onClick.Invoke();
+                yield return null;
+
+                Assert.IsTrue(_ui.UpgradeSuggestion.IsVisible, "S5 follows Wave Complete.");
+                Assert.AreEqual("Upgrade the Restaurant", _ui.UpgradeSuggestion.TitleText);
+                Assert.AreEqual(
+                    GameText.UpgradeSuggestionReason(Game, NeedId.Food, Game.LastWaveResult.Breakdown.UpgradeBottleneckSeconds),
+                    _ui.UpgradeSuggestion.ReasonText);
+
+                _ui.UpgradeSuggestion.LaterButton.onClick.Invoke();
+                yield return null;
+
+                Assert.IsFalse(_ui.UpgradeSuggestion.IsVisible);
+                Assert.IsNull(Game.UpgradeSuggestion);
+                Assert.IsTrue(_ui.Hud.StartWaveButton.gameObject.activeInHierarchy, "Back to the island for the next wave.");
+            }
+            finally
+            {
+                Game.Config.waves[0].food = savedFood;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OUR51_UpgradeNowClosesTheCardUntilUpgradesExist()
+        {
+            int savedFood = Game.Config.waves[0].food;
+            Game.Config.waves[0].food = 30;
+            try
+            {
+                yield return FinishAWaveWithALongFoodQueue();
+                _ui.WaveComplete.ContinueButton.onClick.Invoke();
+                yield return null;
+                Assert.IsTrue(_ui.UpgradeSuggestion.IsVisible);
+
+                _ui.UpgradeSuggestion.UpgradeNowButton.onClick.Invoke();
+                yield return null;
+
+                Assert.IsFalse(_ui.UpgradeSuggestion.IsVisible);
+                Assert.AreEqual(1, Game.GetBuilding(BuildingId.Restaurant).Level, "Upgrades come with OUR-53.");
+            }
+            finally
+            {
+                Game.Config.waves[0].food = savedFood;
+            }
+        }
+
         [UnityTest]
         public IEnumerator ResortValue_TheTopBarShowsItAndWaveCompleteShowsWhatTheWaveAdded()
         {

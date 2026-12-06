@@ -17,6 +17,7 @@ namespace ResortEmpire.UI
     /// Energy: <see cref="SpeedUpView"/> offers Speed Up over an overloaded building; the top bar shows the Energy.
     /// VIP guests: <see cref="VipOfferView"/> lets the player accept or decline a VIP before the wave.
     /// Area unlock (S9): <see cref="AreaUnlockView"/> offers a new area after Wave Complete or from a construction site tap.
+    /// OUR-51 (S5): <see cref="UpgradeSuggestionView"/> suggests upgrading the worst-performing building after Wave Complete.
     /// Settings: a gear in the top-right corner opens <see cref="SettingsView"/> (sound, PLAY TUTORIAL AGAIN).
     /// Tutorial: in the Tutorial scene, TutorialController hides the gear, draws its bubbles on a canvas of its own over
     /// this one, limits which buildings open and when Welcome Guests works, and swaps Wave Complete's Continue for
@@ -52,6 +53,7 @@ namespace ResortEmpire.UI
         private WaveCompleteView _waveComplete;
         private VipOfferView _vipOffer;
         private AreaUnlockView _areaUnlock;
+        private UpgradeSuggestionView _upgradeSuggestion;
         private IslandView _island;
 
         internal HudView Hud => _hud;
@@ -64,6 +66,7 @@ namespace ResortEmpire.UI
         internal WaveCompleteView WaveComplete => _waveComplete;
         internal VipOfferView VipOffer => _vipOffer;
         internal AreaUnlockView AreaUnlock => _areaUnlock;
+        internal UpgradeSuggestionView UpgradeSuggestion => _upgradeSuggestion;
         internal ResortGame Game => _game;
 
         /// <summary>The area right of the island, below the top bar (forecast now; needs panel OUR-37 during the wave).</summary>
@@ -121,7 +124,7 @@ namespace ResortEmpire.UI
         private void Update()
         {
             // OUR-45: a tap (released press) on a building, not on the UI, opens its Worker allocation sheet.
-            if (_game == null || _island == null || _workers.IsOpen || _settings.IsOpen || _vipOffer.IsVisible || _areaUnlock.IsVisible) return;
+            if (_game == null || _island == null || _workers.IsOpen || _settings.IsOpen || _vipOffer.IsVisible || _areaUnlock.IsVisible || _upgradeSuggestion.IsVisible) return;
             Pointer pointer = Pointer.current;
             if (pointer == null || !pointer.press.wasReleasedThisFrame) return;
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
@@ -156,6 +159,7 @@ namespace ResortEmpire.UI
             _waveComplete.Refresh(_game);
             _vipOffer.Refresh(_game);
             _areaUnlock.Refresh(_game);
+            _upgradeSuggestion.Refresh(_game);
         }
 
         /// <summary>OUR-45: opens the Worker allocation sheet for a building (a tap on the island or a needs-panel row).</summary>
@@ -251,7 +255,8 @@ namespace ResortEmpire.UI
             _workers = new WorkerAllocationView(this, safe); // last, so it draws over the HUD
             _waveComplete = new WaveCompleteView(this, canvasObject.transform); // on the canvas, so the dim also covers the notch area
             _vipOffer = new VipOfferView(this, canvasObject.transform); // VIP guests: accept or decline before the wave
-            _areaUnlock = new AreaUnlockView(this, canvasObject.transform); // S9: last, so it draws over the VIP offer it comes before
+            _areaUnlock = new AreaUnlockView(this, canvasObject.transform); // S9: after the VIP offer, so it draws over the VIP offer it comes before
+            _upgradeSuggestion = new UpgradeSuggestionView(this, canvasObject.transform); // S5: last, it comes right after Wave Complete (UI doc)
         }
     }
 }

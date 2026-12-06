@@ -347,6 +347,34 @@ namespace ResortEmpire.Core
             return true;
         }
 
+        private BuildingId? _upgradeSuggestion;
+
+        /// <summary>
+        /// OUR-51 (UI doc S5, Build doc AC6): the worst-performing building of the last wave, suggested for an upgrade
+        /// right after Wave Complete: the one whose need was in BOTTLENECK longest (<see cref="WaveBreakdown.UpgradeNeed"/>),
+        /// if it can still get more seats. It waits in AWAITING_WAVE until the player answers
+        /// (<see cref="DismissUpgradeSuggestion"/>) or starts the next wave; null otherwise.
+        /// </summary>
+        public BuildingRuntime UpgradeSuggestion =>
+            Phase == GamePhase.AwaitingWave && _upgradeSuggestion is BuildingId building ? GetBuilding(building) : null;
+
+        /// <summary>OUR-51: the player closed the upgrade suggestion. False when none was shown.</summary>
+        public bool DismissUpgradeSuggestion()
+        {
+            if (UpgradeSuggestion == null) return false;
+            _upgradeSuggestion = null;
+            return true;
+        }
+
+        private void SuggestUpgradeForNextWave()
+        {
+            _upgradeSuggestion = null;
+            if (!(LastWaveResult?.Breakdown.UpgradeNeed is NeedId need)) return;
+
+            BuildingRuntime building = GetBuildingForNeed(need);
+            if (building != null && building.Level < building.Definition.levels.Count) _upgradeSuggestion = building.Id;
+        }
+
         /// <summary>Managers: a Manager was hired and works at this building now.</summary>
         public event Action<BuildingId> ManagerHired;
 
@@ -532,6 +560,7 @@ namespace ResortEmpire.Core
             _vipOffered = false;
             VipAccepted = null;
             _unlockOffer = null; // Area unlock: starting without an answer leaves it for later (its construction site stays)
+            _upgradeSuggestion = null; // OUR-51: starting the wave answers the suggestion with "later"
 
             WaveTime = 0;
             CurrentWave = new WaveSimulation(
@@ -649,14 +678,19 @@ namespace ResortEmpire.Core
         /// <summary>
         /// OUR-40: the player pressed Continue on Wave Complete. WAVE_COMPLETE → AWAITING_WAVE, with the next wave's
         /// forecast. UPGRADE goes in between once upgrades exist (later sprint). Area unlock (S9): a building whose wave
-        /// this was is offered before the next wave (<see cref="UnlockOffer"/>).
+        /// this was is offered before the next wave (<see cref="UnlockOffer"/>). OUR-51: the worst-performing building is
+        /// suggested for an upgrade (<see cref="UpgradeSuggestion"/>).
         /// </summary>
         public bool ContinueAfterWave()
         {
             if (Phase != GamePhase.WaveComplete) return false;
 
             OfferVipForNextWave();
-            if (HasNextWave) OfferUnlockForNextWave();
+            if (HasNextWave)
+            {
+                OfferUnlockForNextWave();
+                SuggestUpgradeForNextWave();
+            }
             SetPhase(GamePhase.AwaitingWave);
             return true;
         }

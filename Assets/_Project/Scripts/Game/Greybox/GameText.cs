@@ -363,6 +363,20 @@ namespace ResortEmpire.Game
         /// <summary>Toast in the top bar once it's unlocked: "Pool is open! +1 Worker". Short, so the Energy pill doesn't cover it.</summary>
         public static string Unlocked(ResortGame game, BuildingId building) => $"{Building(game, building)} is open! +1 Worker";
 
+        // OUR-51 (UI doc S5): the upgrade suggestion for the worst-performing building, right after Wave Complete.
+        public const string UpgradeSuggestionBadge = "UPGRADE";
+        public const string UpgradeNowLabel = "UPGRADE NOW";
+        public const string UpgradeLaterLabel = "LATER";
+        public const string UpgradeSuggestionBenefit = "More seats serve more guests at the same time.";
+        public const string UpgradeComingSoonNote = "Upgrades are coming soon.";
+
+        /// <summary>"Upgrade the Restaurant".</summary>
+        public static string UpgradeSuggestionTitle(ResortGame game, BuildingId building) => $"Upgrade the {Building(game, building)}";
+
+        /// <summary>"Its Food queue was too long for 34 s of the wave." Rounded up, so a short bottleneck never reads 0 s.</summary>
+        public static string UpgradeSuggestionReason(ResortGame game, NeedId need, double bottleneckSeconds) =>
+            $"Its {Need(game, need)} queue was too long for {(int)Math.Ceiling(bottleneckSeconds - 1e-6)} s of the wave.";
+
         // VIP guests (OUR-8): the offer before a wave, the VIPs arriving in it and their own result on Wave Complete.
         public const string VipAcceptLabel = "ACCEPT";
         public const string VipDeclineLabel = "DECLINE";

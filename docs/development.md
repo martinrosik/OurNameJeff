@@ -28,6 +28,10 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
 - **OUR-30**: Wave Complete breaks the result down ("What went well / Needs improvement") and ends with the motivation
   for the next upgrade, "Next upgrade: more seats at the Restaurant", for the need that was in BOTTLENECK longest
   (Build doc AC6, `WaveBreakdown.UpgradeNeed`). No line when no need was in BOTTLENECK: then a Worker, not seats, is the fix
+- **OUR-51**: after CONTINUE on Wave Complete, the S5 card suggests upgrading that worst-performing building and says
+  why ("Its Food queue was too long for 34 s of the wave", `ResortGame.UpgradeSuggestion`, `UpgradeSuggestionView`).
+  Only a building with a higher level is suggested. It waits before the next wave; **UPGRADE NOW** and **LATER** both
+  close it until upgrades exist (OUR-53), and Welcome Guests counts as later. Off in the tutorial (its own Continue)
 - **Wave difficulty**: every wave is harder than the one before it (`WaveProgression`)
 - **Tutorial**: a practice wave with speech bubbles in `Tutorial.unity`, then the real game (see [Tutorial](#tutorial))
 - **Guest mood bubbles**: a guest walking out of a building shows a smile, flat face or frown for 2 s, from its delay
