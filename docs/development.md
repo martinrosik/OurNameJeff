@@ -47,6 +47,9 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
   island; a tap on it offers the unlock again. Between waves only (WR6). An area that isn't unlocked never spawns its
   need (WR9). **Free for now**: the Coins cost (Build doc 1,200 / 2,500) comes with Coins, in `CheckUnlock` and the
   card's cost line. The Upgrade phase stays unused, so tests that play many waves are not stopped by the offer.
+  Right after the unlock the new building's **W** badge blinks and pulses for 4 s with a green "New Worker!" under its
+  name (`BuildingView.ShowNewWorker`), and a toast says "Pool is open! +1 Worker". Moving that Worker away ends the
+  blink early.
 - **Settings**: a gear in the top-right corner with Sound ON/OFF and PLAY TUTORIAL AGAIN (see [Greybox](#greybox))
 
 **When working on a ticket, read its guide in [tasks/](tasks/README.md) first.** It holds the Build-doc rules,
