@@ -372,7 +372,7 @@ namespace ResortEmpire.Core
             if (!(LastWaveResult?.Breakdown.UpgradeNeed is NeedId need)) return;
 
             BuildingRuntime building = GetBuildingForNeed(need);
-            if (building != null && building.Level < building.Definition.levels.Count) _upgradeSuggestion = building.Id;
+            if (building != null && building.HasNextLevel) _upgradeSuggestion = building.Id;
         }
 
         /// <summary>Managers: a Manager was hired and works at this building now.</summary>

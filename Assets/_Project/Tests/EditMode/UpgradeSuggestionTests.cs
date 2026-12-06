@@ -9,6 +9,7 @@ namespace ResortEmpire.Tests
     /// <summary>
     /// OUR-51 (UI doc S5, Build doc AC6): right after Wave Complete the game suggests upgrading the worst-performing
     /// building, the one whose need was in BOTTLENECK longest. It waits before the next wave until the player answers.
+    /// OUR-52: the card compares the building's seats now and after the upgrade (UI doc S5: 3 -> 5 -> 7).
     /// </summary>
     public class UpgradeSuggestionTests
     {
@@ -91,6 +92,35 @@ namespace ResortEmpire.Tests
             game.ContinueAfterWave();
 
             Assert.IsNull(game.UpgradeSuggestion);
+        }
+
+        [Test]
+        public void OUR52_TheNextLevelAddsSeatsUntilTheLastLevel()
+        {
+            var game = new ResortGame(_config);
+            BuildingRuntime restaurant = game.GetBuilding(BuildingId.Restaurant);
+
+            Assert.AreEqual(3, restaurant.Seats);
+            Assert.AreEqual(5, restaurant.NextLevelSeats);
+            Assert.IsTrue(restaurant.HasNextLevel);
+
+            restaurant.Level = 2;
+            Assert.AreEqual(7, restaurant.NextLevelSeats);
+            Assert.IsTrue(restaurant.HasNextLevel);
+
+            restaurant.Level = 3;
+            Assert.IsFalse(restaurant.HasNextLevel);
+            Assert.AreEqual(restaurant.Seats, restaurant.NextLevelSeats, "No higher level: nothing changes.");
+        }
+
+        [Test]
+        public void OUR52_TheCardComparesTheSeatsNowAndAfter()
+        {
+            var game = new ResortGame(_config);
+
+            Assert.AreEqual("3 seats", GameText.Seats(3));
+            Assert.AreEqual("1 seat", GameText.Seats(1));
+            Assert.AreEqual("+2 guests served at the same time.", GameText.UpgradeSuggestionBenefit(game.GetBuilding(BuildingId.Restaurant)));
         }
 
         [Test]

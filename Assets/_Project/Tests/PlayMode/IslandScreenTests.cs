@@ -938,6 +938,10 @@ namespace ResortEmpire.Tests
                 Assert.AreEqual(
                     GameText.UpgradeSuggestionReason(Game, NeedId.Food, Game.LastWaveResult.Breakdown.UpgradeBottleneckSeconds),
                     _ui.UpgradeSuggestion.ReasonText);
+                Assert.AreEqual("3 seats", _ui.UpgradeSuggestion.SeatsBeforeText, "OUR-52: before");
+                Assert.AreEqual("5 seats", _ui.UpgradeSuggestion.SeatsAfterText, "OUR-52: after the upgrade");
+                Assert.AreEqual(GreyboxPalette.NeedGood, _ui.UpgradeSuggestion.SeatsAfterColor);
+                Assert.AreEqual("+2 guests served at the same time.", _ui.UpgradeSuggestion.BenefitText);
 
                 _ui.UpgradeSuggestion.LaterButton.onClick.Invoke();
                 yield return null;
