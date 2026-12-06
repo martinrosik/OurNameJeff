@@ -18,6 +18,7 @@ namespace ResortEmpire.Game
     /// BOTTLENECK, a green glow while it is RECOVERING ("catching up"); nothing when it is calm.</item>
     /// <item><b>New Worker</b>: right after an area unlock the "W" badge blinks and pulses for a few seconds, with
     /// "New Worker!" under the name, so the player notices the extra Worker.</item>
+    /// <item><b>Manager</b>: a gold "M" badge on the left once the building's Manager is hired.</item>
     /// </list>
     /// </summary>
     public sealed class BuildingView : MonoBehaviour
@@ -159,6 +160,37 @@ namespace ResortEmpire.Game
             ShowQueue(waiting ?? game.GetNeedStatus(runtime.Need).Waiting);
             ShowWorker(runtime.HasWorker);
             ShowNewWorker(runtime.HasWorker);
+            ShowManager(runtime.HasManager);
+        }
+
+        private GameObject _managerBadge;
+
+        /// <summary>Managers: whether the gold "M" badge is shown (a Manager works here).</summary>
+        public bool ShowsManager => _managerBadge != null && _managerBadge.activeSelf;
+
+        /// <summary>
+        /// Managers: a gold "M" badge on the other side of the building from the Worker badge, made from a copy of it the
+        /// first time a Manager is hired here.
+        /// </summary>
+        private void ShowManager(bool hasManager)
+        {
+            if (hasManager && _managerBadge == null && workerBadge != null)
+            {
+                _managerBadge = Instantiate(workerBadge.gameObject, workerBadge.transform.parent);
+                _managerBadge.name = "ManagerBadge";
+                Vector3 position = workerBadge.transform.localPosition;
+                _managerBadge.transform.localPosition = new Vector3(-position.x, position.y, position.z);
+                _managerBadge.transform.localScale = _badgeScale ?? workerBadge.transform.localScale;
+                _managerBadge.GetComponent<SpriteRenderer>().color = GreyboxPalette.StarEarnedOutline;
+                TMP_Text label = _managerBadge.GetComponentInChildren<TMP_Text>();
+                if (label != null)
+                {
+                    label.text = GameText.ManagerBadge;
+                    label.color = Color.white;
+                }
+            }
+
+            if (_managerBadge != null && _managerBadge.activeSelf != hasManager) _managerBadge.SetActive(hasManager);
         }
 
         /// <summary>New Worker: seconds the Worker badge blinks after the building is unlocked with its new Worker.</summary>

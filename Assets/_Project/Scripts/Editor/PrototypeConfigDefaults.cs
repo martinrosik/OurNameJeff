@@ -101,6 +101,14 @@ namespace ResortEmpire.Editor
                 noWorkerShare = 0.5f,
             };
 
+            // Managers (GDD §7.2, Build doc §5): one named specialist per building, manager_multiplier ×1.2 (e.g., range
+            // 1.0–1.4, TUNING). Free for now; the Build doc hires them for Coins (e.g. 800), which come with Coins.
+            config.managers = new ManagerSettings
+            {
+                enabled = true,
+                serviceMultiplier = 1.2f,
+            };
+
             config.needs = new List<NeedDefinition>
             {
                 Need(NeedId.Rooms, "Rooms"),
@@ -115,11 +123,11 @@ namespace ResortEmpire.Editor
             // each with its own Worker. Free for now; the Coins cost (1,200 / 2,500) comes with Coins.
             config.buildings = new List<BuildingDefinition>
             {
-                Building(BuildingId.Reception, "Reception", NeedId.Rooms, staffed: true),
-                Building(BuildingId.Restaurant, "Restaurant", NeedId.Food, staffed: false),
-                Building(BuildingId.BeachBar, "Beach Bar", NeedId.Drinks, staffed: true),
-                Building(BuildingId.Pool, "Pool", NeedId.Relax, staffed: false, unlockAfterWave: 3),
-                Building(BuildingId.Bungalows, "Bungalows", NeedId.OceanView, staffed: false, unlockAfterWave: 6),
+                Building(BuildingId.Reception, "Reception", NeedId.Rooms, "Receptionist", staffed: true),
+                Building(BuildingId.Restaurant, "Restaurant", NeedId.Food, "Chef", staffed: false),
+                Building(BuildingId.BeachBar, "Beach Bar", NeedId.Drinks, "Bartender", staffed: true),
+                Building(BuildingId.Pool, "Pool", NeedId.Relax, "Lifeguard", staffed: false, unlockAfterWave: 3),
+                Building(BuildingId.Bungalows, "Bungalows", NeedId.OceanView, "Bellhop", staffed: false, unlockAfterWave: 6),
             };
 
             // OUR-33 shows these before each wave. Relax and Ocean View are skipped until their buildings are unlocked (WR9).
@@ -142,12 +150,13 @@ namespace ResortEmpire.Editor
             new NeedDefinition { need = id, displayName = name };
 
         // OUR-50: capacity per level, seats 3 → 5 → 7 (upgrades come in a later sprint).
-        private static BuildingDefinition Building(BuildingId id, string name, NeedId need, bool staffed, int unlockAfterWave = 0) =>
+        private static BuildingDefinition Building(BuildingId id, string name, NeedId need, string managerTitle, bool staffed, int unlockAfterWave = 0) =>
             new BuildingDefinition
             {
                 building = id,
                 displayName = name,
                 need = need,
+                managerTitle = managerTitle,
                 staffedAtStart = staffed,
                 unlockAfterWave = unlockAfterWave,
                 levels = new List<BuildingLevel>

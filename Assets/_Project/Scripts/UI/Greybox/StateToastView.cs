@@ -14,6 +14,7 @@ namespace ResortEmpire.UI
     /// <item>RECOVERING: green "Beach Bar is catching up", in the same frame as the Worker move that caused it.</item>
     /// </list>
     /// Area unlock (S9): green "Pool is open! +1 Worker" once a building is unlocked.
+    /// Managers: gold "Chef hired! Restaurant 1.2x faster" once a Manager is hired.
     /// It sits in the top bar over the status pill, fades after a few seconds. Never a countdown or a satisfaction number
     /// (Build doc §4.4).
     /// </summary>
@@ -34,6 +35,7 @@ namespace ResortEmpire.UI
         private readonly TextMeshProUGUI _quote;
         private readonly Dictionary<NeedId, NeedState> _lastStates = new Dictionary<NeedId, NeedState>();
         private readonly HashSet<BuildingId> _knownBuildings = new HashSet<BuildingId>();
+        private readonly HashSet<BuildingId> _knownManagers = new HashSet<BuildingId>();
         private ResortGame _game;
         private WaveSimulation _vipAnnounced;
         private float _age = float.MaxValue;
@@ -74,7 +76,12 @@ namespace ResortEmpire.UI
                 _game = game;
                 _lastStates.Clear();
                 _knownBuildings.Clear();
-                foreach (BuildingRuntime building in game.Buildings) _knownBuildings.Add(building.Id);
+                _knownManagers.Clear();
+                foreach (BuildingRuntime building in game.Buildings)
+                {
+                    _knownBuildings.Add(building.Id);
+                    if (building.HasManager) _knownManagers.Add(building.Id);
+                }
                 Hide();
             }
 
@@ -84,6 +91,12 @@ namespace ResortEmpire.UI
                 if (_knownBuildings.Add(building.Id))
                 {
                     Show(GameText.Unlocked(game, building.Id), string.Empty, GreyboxPalette.WorkerOn);
+                }
+
+                // Managers: a Manager that wasn't there a frame ago was just hired.
+                if (building.HasManager && _knownManagers.Add(building.Id) && game.Config.managers != null)
+                {
+                    Show(GameText.ManagerHired(building, game.Config.managers), string.Empty, GreyboxPalette.StarEarnedOutline);
                 }
 
                 NeedState state = game.GetNeedState(building.Need);

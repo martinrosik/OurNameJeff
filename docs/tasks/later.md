@@ -17,7 +17,7 @@ so whoever picks them up starts from the right numbers. All numbers are TUNING a
 
 - Coins are **built** (units served × `coins_per_unit` 16 × the rating's multiplier, top bar, Wave Complete rewards
   strip; see docs/development.md). Still missing: paying them on "Claim Rewards" instead of when Wave Complete opens,
-  and spending them (upgrades and unlock costs, below).
+  and spending them (upgrades, unlock and Manager costs, below).
 - Energy is **built** (top bar, Speed Up over an overloaded building, drop by rating, VIP drop; see
   docs/development.md). Still missing: earning Energy from a voluntary rewarded video, and offering it when the player
   has too little for Speed Up (the button simply doesn't show today).
@@ -37,6 +37,10 @@ the forecast doesn't show it.
   and Bungalows 2,500 (Build doc §4.8). Whoever adds Coins: put the cost into `BuildingDefinition`, refuse the unlock
   in `ResortGame.CheckUnlock` without enough Coins (a new `UnlockResult`), spend them in `UnlockBuilding`, and show
   the cost instead of "Cost: Free" in `AreaUnlockView` (`GameText.UnlockCostFree`).
+- **Managers**: built (see docs/development.md "Managers"), but **free**. Still missing: the Coins cost (UI doc S5
+  e.g. "Hire Bartender — 800 Coins"). Add it to `ManagerSettings`, refuse in `ResortGame.CheckHireManager` without
+  enough Coins (a new `ManagerHireResult`), spend it in `HireManager`, and show it instead of "Free" in
+  `GameText.HireManagerOption`.
 
 ## Pause and save (Build doc §4.3, AC5)
 

@@ -57,6 +57,13 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
   Right after the unlock the new building's **W** badge blinks and pulses for 4 s with a green "New Worker!" under its
   name (`BuildingView.ShowNewWorker`), and a toast says "Pool is open! +1 Worker". Moving that Worker away ends the
   blink early.
+- **Managers**: one named specialist per building (Receptionist, Chef, Bartender, Lifeguard, Bellhop; `managerTitle`
+  in the config's buildings). The building's sheet (tap it) offers **HIRE CHEF** between waves; a hired Manager makes
+  the building serve `managers.serviceMultiplier` times faster (Build doc manager_multiplier ×1.2), with or without a
+  Worker, in every wave, stacking with Speed Up. Never a requirement, one per building, stays put when Workers move.
+  The island shows a gold **M** badge, forecast and needs panel add "+ Chef", and a toast says "Chef hired!". Off in
+  the tutorial. Managers are MVP in the Build doc; the team pulled them in as a sprint ticket. **Free for now**: the
+  Coins cost (UI doc S5 e.g. 800) comes with Coins, in `ResortGame.CheckHireManager` and `GameText.HireManagerOption`.
 - **Settings**: a gear in the top-right corner with Sound ON/OFF and PLAY TUTORIAL AGAIN (see [Greybox](#greybox))
 
 **When working on a ticket, read its guide in [tasks/](tasks/README.md) first.** It holds the Build-doc rules,

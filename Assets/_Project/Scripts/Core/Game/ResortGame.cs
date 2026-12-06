@@ -354,6 +354,61 @@ namespace ResortEmpire.Core
             return true;
         }
 
+        /// <summary>Managers: a Manager was hired and works at this building now.</summary>
+        public event Action<BuildingId> ManagerHired;
+
+        /// <summary>Managers: whether <see cref="HireManager"/> would work on this building right now.</summary>
+        public bool CanHireManager(BuildingId building) => CheckHireManager(building) == ManagerHireResult.Hired;
+
+        /// <summary>
+        /// Managers (GDD §7.2, Build doc §5): hires the building's Manager (its Chef, Bartender, ...). From then on the
+        /// building serves <see cref="ManagerSettings.serviceMultiplier"/> times faster, with or without a Worker, in every
+        /// wave. One per building, between waves only (AWAITING_WAVE). Free for now: the Coins cost comes with Coins.
+        /// </summary>
+        public ManagerHireResult HireManager(BuildingId building)
+        {
+            ManagerHireResult check = CheckHireManager(building);
+            if (check != ManagerHireResult.Hired) return check;
+
+            GetBuilding(building).HasManager = true;
+            ManagerHired?.Invoke(building);
+            return ManagerHireResult.Hired;
+        }
+
+        /// <summary>Managers: how many buildings have their Manager.</summary>
+        public int ManagerCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (BuildingRuntime building in _buildingList)
+                {
+                    if (building.HasManager) count++;
+                }
+
+                return count;
+            }
+        }
+
+        private ManagerHireResult CheckHireManager(BuildingId building)
+        {
+            BuildingDefinition definition = Config.GetBuilding(building);
+            if (Config.managers == null || !Config.managers.enabled || definition == null || string.IsNullOrEmpty(definition.managerTitle))
+            {
+                return ManagerHireResult.NoManagerHere;
+            }
+
+            BuildingRuntime runtime = GetBuilding(building);
+            if (runtime == null) return ManagerHireResult.BuildingNotOnIsland;
+            if (runtime.HasManager) return ManagerHireResult.AlreadyHired;
+            if (Phase != GamePhase.AwaitingWave || !HasNextWave) return ManagerHireResult.NotAllowedNow;
+            return ManagerHireResult.Hired;
+        }
+
+        /// <summary>Managers: the service speed factor of a building (the multiplier with a Manager, 1 without).</summary>
+        private double GetManagerFactor(BuildingRuntime building) =>
+            building != null && building.HasManager && Config.managers != null ? Math.Max(1.0, Config.managers.serviceMultiplier) : 1.0;
+
         private UnlockResult CheckUnlock(BuildingDefinition definition)
         {
             if (definition == null || definition.IsOnIslandAtStart) return UnlockResult.NotUnlockable;
@@ -392,11 +447,12 @@ namespace ResortEmpire.Core
         /// OUR-46 / OUR-47: seconds one seat of a building takes to serve one guest right now
         /// (serviceTime ÷ utilization: 12 s with a Worker, about 36 s without, with the prototype config).
         /// Energy: a running Speed Up divides it by <see cref="EnergySettings.SpeedUpFactor"/> (6 s with a Worker).
+        /// Managers: a Manager divides it by <see cref="ManagerSettings.serviceMultiplier"/> (10 s with a Worker at ×1.2).
         /// </summary>
         public double GetServiceSeconds(BuildingId building)
         {
             BuildingRuntime runtime = GetBuilding(building);
-            double seconds = Config.wave.GetServiceSeconds(runtime != null && runtime.HasWorker);
+            double seconds = Config.wave.GetServiceSeconds(runtime != null && runtime.HasWorker) / GetManagerFactor(runtime);
             return IsSpeedUpActive(building) && Config.energy != null ? seconds / Config.energy.SpeedUpFactor : seconds;
         }
 
@@ -692,13 +748,13 @@ namespace ResortEmpire.Core
         }
 
         /// <summary>
-        /// OUR-46 / OUR-47: progress per second of a seated unit of <paramref name="need"/>, with or without a Worker.
-        /// Before any Speed Up: the wave applies that on top.
+        /// OUR-46 / OUR-47: progress per second of a seated unit of <paramref name="need"/>, with or without a Worker,
+        /// times the Manager's multiplier when the building has one. Before any Speed Up: the wave applies that on top.
         /// </summary>
         private double GetServiceSpeed(NeedId need)
         {
             BuildingRuntime runtime = GetBuildingForNeed(need);
-            return runtime == null ? 0 : 1.0 / Config.wave.GetServiceSeconds(runtime.HasWorker);
+            return runtime == null ? 0 : GetManagerFactor(runtime) / Config.wave.GetServiceSeconds(runtime.HasWorker);
         }
 
         private void SetPhase(GamePhase phase)

@@ -31,6 +31,9 @@ namespace ResortEmpire.Core
         [Tooltip("VIP guests: higher demands, stricter rating, higher reward.")]
         public VipSettings vip = new VipSettings();
 
+        [Tooltip("Managers: a named specialist per building that makes it serve faster (GDD §7.2, Build doc manager_multiplier).")]
+        public ManagerSettings managers = new ManagerSettings();
+
         [Tooltip("One entry per need.")]
         public List<NeedDefinition> needs = new List<NeedDefinition>();
 

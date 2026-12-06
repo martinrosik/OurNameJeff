@@ -173,7 +173,29 @@ namespace ResortEmpire.Game
         }
 
         public static string BuildingStaffing(BuildingRuntime building) =>
-            $"{building.Definition.displayName}: {(building.HasWorker ? "Worker" : $"{NoWorkerLabel} (slow)")}";
+            $"{building.Definition.displayName}: {(building.HasWorker ? "Worker" : $"{NoWorkerLabel} (slow)")}{ManagerSuffix(building)}";
+
+        /// <summary>Managers: " + Chef" after a building's staffing when its Manager works there.</summary>
+        public static string ManagerSuffix(BuildingRuntime building) =>
+            building != null && building.HasManager ? $" + {building.ManagerTitle}" : string.Empty;
+
+        // Managers (GDD §7.2, UI doc S5 "Hire Bartender — 800 Coins · Beach Bar service ×1.2"). Free until Coins exist.
+        public const string ManagerBadge = "M";
+
+        /// <summary>The hire button on a building's sheet: "HIRE CHEF" over "Free · Restaurant serves 1.2x faster".</summary>
+        public static string HireManagerOption(BuildingRuntime building, ManagerSettings managers) =>
+            $"HIRE {building.ManagerTitle.ToUpperInvariant()}\n<size=75%>Free · {building.Definition.displayName} serves {Multiplier(managers.serviceMultiplier)} faster, with or without a Worker</size>";
+
+        /// <summary>The sheet's line once hired: "Chef hired: Restaurant serves 1.2x faster."</summary>
+        public static string ManagerWorksHere(BuildingRuntime building, ManagerSettings managers) =>
+            $"{building.ManagerTitle} hired: {building.Definition.displayName} serves {Multiplier(managers.serviceMultiplier)} faster.";
+
+        /// <summary>Toast once hired: "Chef hired! Restaurant 1.2x faster".</summary>
+        public static string ManagerHired(BuildingRuntime building, ManagerSettings managers) =>
+            $"{building.ManagerTitle} hired! {building.Definition.displayName} {Multiplier(managers.serviceMultiplier)} faster";
+
+        /// <summary>"1.2x" (no × glyph: LiberationSans SDF lacks it).</summary>
+        public static string Multiplier(float factor) => $"{factor.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}x";
 
         /// <summary>
         /// "Full: 3/3 seats, 2 waiting" whenever every seat is taken, with or without a Worker; whether the building is

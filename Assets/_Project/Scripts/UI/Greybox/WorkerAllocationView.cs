@@ -17,6 +17,7 @@ namespace ResortEmpire.UI
     /// Every option says what the other building is doing and which building <b>will be left without a Worker</b>:
     /// the cost is shown, not just the gain (AC2b). Moving is free and instant (WR5), so a tap on an option moves the
     /// Worker at once and closes the sheet. Tapping the dimmed backdrop or Close closes it without a move.
+    /// Managers: between waves the sheet also offers "HIRE CHEF" (the building's Manager); once hired it says so.
     /// </summary>
     internal sealed class WorkerAllocationView
     {
@@ -59,8 +60,19 @@ namespace ResortEmpire.UI
             Button close = UIFactory.Button("CloseButton", _sheet, GameText.CloseLabel, Color.white, UIFactory.Ink, 11, Close);
             ((RectTransform)close.transform).At(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-8f, -8f), new Vector2(70f, 24f));
 
+            // Managers: under the Worker options, hire this building's Manager (between waves), or see that it has one.
+            ManagerButton = UIFactory.Button("HireManager", _sheet, string.Empty, GreyboxPalette.Premium, UIFactory.Ink, 13, HireManager);
+            ManagerButton.gameObject.SetActive(false);
+
             _root.SetActive(false);
         }
+
+        /// <summary>Managers: "HIRE CHEF" between waves; after hiring, a disabled line that the Chef works here.</summary>
+        public Button ManagerButton { get; }
+
+        public bool ShowsManagerButton => ManagerButton.gameObject.activeSelf;
+
+        public string ManagerButtonText => ManagerButton.GetComponentInChildren<TextMeshProUGUI>().text;
 
         public bool IsOpen => _root.activeSelf;
 
@@ -159,8 +171,37 @@ namespace ResortEmpire.UI
                     new Vector2(SheetWidth - 24f, OptionHeight));
             }
 
-            float height = HeaderHeight + labels.Count * (OptionHeight + OptionSpacing) + FooterHeight;
+            int rows = labels.Count;
+            if (ShowManager(game, here, rows)) rows++;
+
+            float height = HeaderHeight + rows * (OptionHeight + OptionSpacing) + FooterHeight;
             _sheet.sizeDelta = new Vector2(SheetWidth, height);
+        }
+
+        /// <summary>Managers: the hire button (or the hired line) as the row after the Worker options. False when hidden.</summary>
+        private bool ShowManager(ResortGame game, BuildingRuntime here, int row)
+        {
+            ManagerSettings managers = game.Config.managers;
+            bool canHire = game.CanHireManager(here.Id);
+            bool show = managers != null && (canHire || here.HasManager);
+            ManagerButton.gameObject.SetActive(show);
+            if (!show) return false;
+
+            ManagerButton.SetLabel(here.HasManager ? GameText.ManagerWorksHere(here, managers) : GameText.HireManagerOption(here, managers));
+            ManagerButton.interactable = canHire;
+            ((RectTransform)ManagerButton.transform).At(
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -HeaderHeight - row * (OptionHeight + OptionSpacing)),
+                new Vector2(SheetWidth - 24f, OptionHeight));
+            return true;
+        }
+
+        private void HireManager()
+        {
+            ResortGame game = _owner.Game;
+            if (game == null) return;
+            game.HireManager(Building);
+            Show(game); // the button turns into the "hired" line
         }
 
         private void Choose(int index)

@@ -243,7 +243,7 @@ namespace ResortEmpire.UI
                 icon.sprite = UIFactory.GetNeedIcon(demand.Need);
                 icon.enabled = icon.sprite != null;
                 need.text = GameText.ForecastDemand(game, demand);
-                string staffing = GameText.ForecastStaffing(definition?.displayName, staffed);
+                string staffing = GameText.ForecastStaffing(definition?.displayName, staffed) + GameText.ManagerSuffix(building);
                 place.text = staffed ? staffing : GameText.Colored(staffing, GreyboxPalette.Warning);
                 index++;
             }
