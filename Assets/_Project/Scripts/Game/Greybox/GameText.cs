@@ -276,6 +276,15 @@ namespace ResortEmpire.Game
             return $"{string.Join(", ", names.GetRange(0, names.Count - 1))} & {names[names.Count - 1]}";
         }
 
+        // Coins: the balance in the top bar, and what a wave paid on Wave Complete.
+        public const string CoinsLabel = "Coins";
+
+        /// <summary>"1,250" for the top bar.</summary>
+        public static string Coins(int value) => value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>"+352". Never "+0" after a wave with guests: even 1 star pays.</summary>
+        public static string CoinsGain(WaveResult result) => $"+{Coins(result.CoinsGain)}";
+
         // Resort Value: the status number in the top bar, and what a wave added on Wave Complete.
         public const string ResortValueLabel = "Resort Value";
 
@@ -333,7 +342,7 @@ namespace ResortEmpire.Game
             }
         }
 
-        /// <summary>Toast in the top bar once it's unlocked: "Pool is open! +1 Worker". Short, so the Energy pill doesn't cover it.</summary>
+        /// <summary>Toast in the top bar once it's unlocked: "Pool is open! +1 Worker". Short, so it fits the toast on a narrow screen too.</summary>
         public static string Unlocked(ResortGame game, BuildingId building) => $"{Building(game, building)} is open! +1 Worker";
 
         // VIP guests (OUR-8): the offer before a wave, the VIPs arriving in it and their own result on Wave Complete.

@@ -40,6 +40,7 @@ namespace ResortEmpire.Core
             }
 
             ValidateSatisfaction(config.satisfaction, errors);
+            ValidateCoins(config.coins, errors);
             ValidateResortValue(config.resortValue, errors);
             ValidateEnergy(config.energy, errors);
             ValidateVip(config, errors);
@@ -92,6 +93,32 @@ namespace ResortEmpire.Core
             if (!(satisfaction.unitFloor < satisfaction.waveFloor && satisfaction.waveFloor < thresholds[2]))
             {
                 errors.Add($"WR1: unitFloor ({satisfaction.unitFloor} %) < waveFloor ({satisfaction.waveFloor} %) < the 3-star threshold ({thresholds[2]} %) must hold.");
+            }
+        }
+
+        private static void ValidateCoins(CoinsSettings coins, List<string> errors)
+        {
+            if (coins == null)
+            {
+                errors.Add("Coins settings are missing.");
+                return;
+            }
+
+            if (coins.startingCoins < 0) errors.Add($"Coins: startingCoins must be 0 or more (is {coins.startingCoins}).");
+            if (coins.coinsPerUnit < 1) errors.Add($"Coins: coinsPerUnit must be at least 1 (is {coins.coinsPerUnit}).");
+
+            float[] multipliers = coins.ratingMultipliers;
+            if (multipliers == null || multipliers.Length != 6)
+            {
+                errors.Add("Coins: ratingMultipliers needs 6 values: 1, 2, 3, 4, 5 stars and Perfect.");
+                return;
+            }
+
+            for (int i = 0; i < multipliers.Length; i++)
+            {
+                // The worst result is 1 star and still pays some Coins (UI doc S4): never 0.
+                if (multipliers[i] <= 0f) errors.Add($"Coins: ratingMultipliers value {i + 1} ({multipliers[i]}) must be above 0, every wave pays some Coins.");
+                if (i > 0 && multipliers[i] < multipliers[i - 1]) errors.Add($"Coins: ratingMultipliers must not drop with a better rating: value {i + 1} ({multipliers[i]}) is below value {i} ({multipliers[i - 1]}).");
             }
         }
 

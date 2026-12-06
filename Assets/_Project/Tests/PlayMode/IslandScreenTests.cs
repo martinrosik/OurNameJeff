@@ -751,6 +751,7 @@ namespace ResortEmpire.Tests
                 Assert.IsTrue(_ui.StateToast.IsVisible);
                 Assert.AreEqual("! Restaurant queue growing", _ui.StateToast.Title);
                 Assert.AreEqual("\"Food takes a bit too long.\"", _ui.StateToast.Quote);
+                Assert.LessOrEqual(Corners(_ui.StateToast.Panel)[2].x, Corners(_ui.Hud.CoinsPill)[0].x, "The toast never runs under the Coins pill.");
 
                 Game.MoveWorker(BuildingId.Reception, BuildingId.Restaurant);
                 yield return null;
@@ -907,6 +908,33 @@ namespace ResortEmpire.Tests
         }
 
         [UnityTest]
+        public IEnumerator Coins_TheTopBarShowsThemAndWaveCompleteShowsWhatTheWavePaid()
+        {
+            yield return null;
+            int start = Game.Coins;
+            Assert.AreEqual(Game.Config.coins.startingCoins, start);
+            Assert.AreEqual(GameText.Coins(start), _ui.Hud.CoinsText);
+            Assert.IsTrue(_ui.Hud.CoinsPill.gameObject.activeInHierarchy, "Coins sit in the top bar, left of Energy.");
+            Assert.Less(_ui.Hud.CoinsPill.anchoredPosition.x, _ui.Hud.EnergyPill.anchoredPosition.x);
+            Assert.LessOrEqual(Corners(_ui.Hud.StatusPill)[2].x, Corners(_ui.Hud.CoinsPill)[0].x, "The status pill ends before the Coins pill.");
+
+            Game.StartWave();
+            yield return FinishStartedWave();
+
+            WaveResult result = Game.LastWaveResult;
+            int gain = Game.Config.coins.GetGain(result.UnitsServed, result.Rating);
+            Assert.Greater(gain, 0);
+            Assert.AreEqual(gain, result.CoinsGain);
+            Assert.AreEqual($"+{GameText.Coins(gain)}", _ui.WaveComplete.CoinsGainText);
+            Assert.AreEqual(GameText.Coins(start + gain), _ui.Hud.CoinsText);
+
+            _ui.WaveComplete.ContinueButton.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(GameText.Coins(start + gain), _ui.Hud.CoinsText, "Continue doesn't pay it again.");
+            Assert.AreEqual(string.Empty, _ui.WaveComplete.CoinsGainText, "The rewards leave with the card.");
+        }
+
+        [UnityTest]
         public IEnumerator ResortValue_TheTopBarShowsItAndWaveCompleteShowsWhatTheWaveAdded()
         {
             yield return null;
@@ -956,6 +984,13 @@ namespace ResortEmpire.Tests
             {
                 Game.Config.waves[0].food = savedFood;
             }
+        }
+
+        private static Vector3[] Corners(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return corners;
         }
 
         [UnityTest]

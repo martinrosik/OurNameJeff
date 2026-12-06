@@ -16,6 +16,9 @@ namespace ResortEmpire.Game
         public static readonly Color Warning = new Color(0.90f, 0.25f, 0.22f);
         public static readonly Color Premium = new Color(1f, 0.90f, 0.62f);
 
+        // Coins: the top-bar balance and the Coins a wave paid. A dark gold that reads on the paper pills (no doc colour yet).
+        public static readonly Color Coins = new Color(0.76f, 0.50f, 0.02f);
+
         // Energy: the top-bar count, Speed Up on an overloaded building and the Energy a wave added (no doc colour yet).
         public static readonly Color Energy = new Color(0.16f, 0.52f, 0.95f);
 

@@ -48,6 +48,15 @@ namespace ResortEmpire.Editor
                 oceanViewSatisfactionWeight = 1.5f,
             };
 
+            // Coins: Build doc §4.8 "Príjem z vlny": units served × coins_per_unit 16 × coins_rating_mult (1★ 0.4 · 2★ 0.6 ·
+            // 3★ 0.8 · 4★ 1.0 · 5★ 1.2 · Perfect 1.3). Starting Coins aren't in the Build doc: 0.
+            config.coins = new CoinsSettings
+            {
+                startingCoins = 0,
+                coinsPerUnit = 16,
+                ratingMultipliers = new[] { 0.4f, 0.6f, 0.8f, 1.0f, 1.2f, 1.3f },
+            };
+
             // Resort Value: grows after each wave by its rating, never drops (GDD §7.6). Not in the Build doc: placeholder
             // amounts, TUNING. 1 and 2 stars add 0.
             config.resortValue = new ResortValueSettings

@@ -14,8 +14,9 @@ namespace ResortEmpire.UI
     /// After the last wave the same card says ALL WAVES PLAYED, and its button, Play Again, starts a new game.
     /// Rewards and "What went well" join the card in a later sprint.
     /// Wave evaluation: the card shows the rating as five stars in an arc (plus PERFECT! for a Perfect wave), then
-    /// the Wave Satisfaction % and Guests served, one row each. Resort Value: a last row says what the wave added ("+100",
-    /// "+0" after a weak wave). Energy: the row under it says how much Energy the wave earned ("+3").
+    /// the Wave Satisfaction % and Guests served, one row each. Under them one strip shows what the wave earned, side by
+    /// side: Coins ("+352"), Energy ("+3") and Resort Value ("+100", "+0" after a weak wave). One strip instead of a row
+    /// each keeps the card inside the screen when a VIP row and every breakdown line are shown too.
     /// Wave evaluation details: under the stars a PERFORMANCE part with colored Guests served and Wave Satisfaction, then
     /// icon lines "What went well / Needs improvement" from <see cref="WaveBreakdown"/>, only the ones that apply.
     /// </summary>
@@ -32,6 +33,8 @@ namespace ResortEmpire.UI
         private const float LineHeight = 20f;
         private const float LineSpacing = 22f;
         private const float IconSize = 16f;
+        private const float RewardHeight = 36f;
+        private const float RewardGap = 8f;
 
         // Below the last row: the gap, the Continue button and the bottom margin.
         private const float ButtonArea = 72f;
@@ -46,8 +49,9 @@ namespace ResortEmpire.UI
         private readonly TextMeshProUGUI _performance;
         private readonly StatRow _satisfactionRow;
         private readonly StatRow _statRow;
-        private readonly StatRow _resortValueRow;
-        private readonly StatRow _energyRow;
+        private readonly RewardChip _coinsReward;
+        private readonly RewardChip _energyReward;
+        private readonly RewardChip _resortValueReward;
         private readonly StatRow _vipRow;
         private readonly BreakdownLine _wentGreatLine;
         private readonly BreakdownLine _needsWorkerLine;
@@ -80,8 +84,9 @@ namespace ResortEmpire.UI
 
             _satisfactionRow = new StatRow("SatisfactionRow", card.transform);
             _statRow = new StatRow("StatRow", card.transform);
-            _resortValueRow = new StatRow("ResortValueRow", card.transform);
-            _energyRow = new StatRow("EnergyRow", card.transform);
+            _coinsReward = new RewardChip("CoinsReward", card.transform, GameText.CoinsLabel, GreyboxPalette.Coins);
+            _energyReward = new RewardChip("EnergyReward", card.transform, GameText.EnergyLabel, GreyboxPalette.Energy);
+            _resortValueReward = new RewardChip("ResortValueReward", card.transform, GameText.ResortValueLabel, GreyboxPalette.Primary);
             _vipRow = new StatRow("VipRow", card.transform);
 
             _wentGreatLine = new BreakdownLine("WentGreatLine", card.transform, ResultIconArt.Check, GreyboxPalette.NeedGood);
@@ -105,8 +110,9 @@ namespace ResortEmpire.UI
         public string SatisfactionText => _satisfactionRow.IsShown ? _satisfactionRow.Value : string.Empty;
         public Color SatisfactionColor => _satisfactionRow.ValueColor;
         public Color GuestsServedColor => _statRow.ValueColor;
-        public string ResortValueGainText => _resortValueRow.IsShown ? _resortValueRow.Value : string.Empty;
-        public string EnergyGainText => _energyRow.IsShown ? _energyRow.Value : string.Empty;
+        public string CoinsGainText => _coinsReward.IsShown ? _coinsReward.Value : string.Empty;
+        public string ResortValueGainText => _resortValueReward.IsShown ? _resortValueReward.Value : string.Empty;
+        public string EnergyGainText => _energyReward.IsShown ? _energyReward.Value : string.Empty;
         public string VipText => _vipRow.IsShown ? _vipRow.Value : string.Empty;
         public string WentGreatText => _wentGreatLine.Text;
         public string NeedsWorkerText => _needsWorkerLine.Text;
@@ -148,13 +154,24 @@ namespace ResortEmpire.UI
             {
                 (_statRow, GameText.GuestsServedLabel, GameText.GuestsServed(result), GreyboxPalette.NeedGood),
                 (_satisfactionRow, GameText.WaveSatisfactionLabel, GameText.WaveSatisfaction(result), GreyboxPalette.ForRating(result.Rating)),
-                (_resortValueRow, GameText.ResortValueLabel, GameText.ResortValueGain(result), UIFactory.Ink),
-                (_energyRow, GameText.EnergyLabel, GameText.EnergyGain(result), GreyboxPalette.Energy),
             };
+            y = ShowRows(y, rows.ToArray());
+
+            // What the wave earned, side by side: Coins, Energy, Resort Value.
+            y += 6f;
+            y = PlaceRewards(y, GameText.CoinsGain(result), GameText.EnergyGain(result), GameText.ResortValueGain(result));
 
             // VIP guests: the group's own rating and the extra Resort Value and Energy it paid.
-            if (result.Vip != null) rows.Add((_vipRow, GameText.VipLabel, GameText.VipOutcome(result.Vip), GreyboxPalette.ForRating(result.Vip.Rating)));
-            y = ShowRows(y, rows.ToArray());
+            if (result.Vip != null)
+            {
+                y += 4f;
+                _vipRow.Show(GameText.VipLabel, GameText.VipOutcome(result.Vip), GreyboxPalette.ForRating(result.Vip.Rating), -y);
+                y += RowHeight;
+            }
+            else
+            {
+                _vipRow.Hide();
+            }
 
             WaveBreakdown breakdown = result.Breakdown;
             y += 4f;
@@ -176,6 +193,8 @@ namespace ResortEmpire.UI
             y = Place(_message, true, y, MessageHeight) + 8f;
             y = Place(_performance, false, y, HeadingHeight);
             y = ShowRows(y, (_statRow, GameText.WavesCompletedLabel, GameText.WavesCompleted(game), UIFactory.Ink));
+            _vipRow.Hide();
+            HideRewards();
             _wentGreatLine.Place(null, y);
             _needsWorkerLine.Place(null, y);
             _needsCapacityLine.Place(null, y);
@@ -202,7 +221,7 @@ namespace ResortEmpire.UI
             }
 
             // Hide only the rows not listed: switching a shown row off and on every frame would rebuild the canvas.
-            foreach (StatRow row in new[] { _satisfactionRow, _statRow, _resortValueRow, _energyRow, _vipRow })
+            foreach (StatRow row in new[] { _satisfactionRow, _statRow })
             {
                 bool isListed = false;
                 foreach ((StatRow Row, string Label, string Value, Color ValueColor) shown in rows) isListed |= shown.Row == row;
@@ -210,6 +229,24 @@ namespace ResortEmpire.UI
             }
 
             return y + rows.Length * RowSpacing - (RowSpacing - RowHeight);
+        }
+
+        /// <summary>The three rewards side by side at <paramref name="y"/>, equal widths. Returns the y below them.</summary>
+        private float PlaceRewards(float y, string coins, string energy, string resortValue)
+        {
+            float width = (ContentWidth - 2 * RewardGap) / 3f;
+            float left = -ContentWidth / 2f + width / 2f;
+            _coinsReward.Show(coins, left, -y, width, RewardHeight);
+            _energyReward.Show(energy, left + width + RewardGap, -y, width, RewardHeight);
+            _resortValueReward.Show(resortValue, left + 2 * (width + RewardGap), -y, width, RewardHeight);
+            return y + RewardHeight;
+        }
+
+        private void HideRewards()
+        {
+            _coinsReward.Hide();
+            _energyReward.Hide();
+            _resortValueReward.Hide();
         }
 
         private void OnButton()
@@ -249,6 +286,42 @@ namespace ResortEmpire.UI
             }
 
             public void Hide() => _rect.gameObject.SetActive(false);
+        }
+
+        /// <summary>One reward of the wave: its name small on top, the amount under it, e.g. "Coins" over "+352".</summary>
+        private sealed class RewardChip
+        {
+            private readonly RectTransform _rect;
+            private readonly TextMeshProUGUI _value;
+
+            public RewardChip(string name, Transform card, string label, Color valueColor)
+            {
+                Image chip = UIFactory.Panel(name, card, UIFactory.RowBackground);
+                _rect = chip.rectTransform;
+                TextMeshProUGUI caption = UIFactory.Text("Label", _rect, label, 10, UIFactory.Ink.WithAlpha(0.75f), TextAlignmentOptions.Center, FontStyles.Bold);
+                caption.rectTransform.Fill(2, 2, 2, 20);
+                _value = UIFactory.Text("Value", _rect, string.Empty, 15, valueColor, TextAlignmentOptions.Center, FontStyles.Bold);
+                _value.rectTransform.Fill(2, 2, 14, 1);
+            }
+
+            public string Value => _value.text;
+
+            /// <summary>On screen: shown on the card, and the card is up.</summary>
+            public bool IsShown => _rect.gameObject.activeInHierarchy;
+
+            /// <summary>Shows the chip centred at <paramref name="x"/>, its top at <paramref name="y"/> under the card's top.</summary>
+            public void Show(string value, float x, float y, float width, float height)
+            {
+                var top = new Vector2(0.5f, 1f);
+                _rect.At(top, top, new Vector2(x, y), new Vector2(width, height));
+                if (_value.text != value) _value.text = value;
+                if (!_rect.gameObject.activeSelf) _rect.gameObject.SetActive(true);
+            }
+
+            public void Hide()
+            {
+                if (_rect.gameObject.activeSelf) _rect.gameObject.SetActive(false);
+            }
         }
 
         /// <summary>One breakdown line: a tinted icon and a short text, e.g. "(check) Rooms & Drinks went great!".</summary>

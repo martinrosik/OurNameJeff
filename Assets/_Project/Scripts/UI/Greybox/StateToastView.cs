@@ -8,22 +8,25 @@ using UnityEngine.UI;
 namespace ResortEmpire.UI
 {
     /// <summary>
-    /// OUR-38 / OUR-39: a short message over the island when a building changes state during the wave:
+    /// OUR-38 / OUR-39: a short message in the top bar when a building changes state during the wave:
     /// <list type="bullet">
     /// <item>BOTTLENECK: red "! Beach Bar queue growing" with a guest quote ("Drinks takes a bit too long.");</item>
     /// <item>RECOVERING: green "Beach Bar is catching up", in the same frame as the Worker move that caused it.</item>
     /// </list>
     /// Area unlock (S9): green "Pool is open! +1 Worker" once a building is unlocked.
-    /// It sits in the top bar, fades after a few seconds. Never a countdown or a satisfaction number (Build doc §4.4).
+    /// It sits in the top bar over the status pill, fades after a few seconds. Never a countdown or a satisfaction number
+    /// (Build doc §4.4).
     /// </summary>
     internal sealed class StateToastView
     {
         private const float ShowSeconds = 3f;
         private const float FadeSeconds = 0.5f;
         private const float Width = 290f;
+        private const float TextPadding = 5f;
 
-        // In the free part of the top bar, right of the status pill, so it never covers a building's name.
-        private static readonly Vector2 Position = new Vector2(244f, 39f);
+        // In the top bar's left part, over the status pill and up to the Coins pill (HudView.StatusAreaWidth), so it never
+        // covers a building's name, a Speed Up button or a currency pill.
+        private readonly HudView _hud;
 
         private readonly CanvasGroup _group;
         private readonly Image _panel;
@@ -35,24 +38,32 @@ namespace ResortEmpire.UI
         private WaveSimulation _vipAnnounced;
         private float _age = float.MaxValue;
 
-        public StateToastView(RectTransform islandArea)
+        public StateToastView(HudView hud)
         {
-            _panel = UIFactory.Panel("StateToast", islandArea, GreyboxPalette.Warning);
-            _panel.rectTransform.At(new Vector2(0f, 1f), new Vector2(0f, 1f), Position, new Vector2(Width, 36f));
+            _hud = hud;
+            _panel = UIFactory.Panel("StateToast", hud.TopBar, GreyboxPalette.Warning); // last in the top bar: over the status pill
+            _panel.rectTransform.At(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(Width, 36f));
             _panel.raycastTarget = false;
             _group = _panel.gameObject.AddComponent<CanvasGroup>();
             _group.blocksRaycasts = false;
             _group.interactable = false;
 
             _title = UIFactory.Text("Title", _panel.transform, string.Empty, 12, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
-            _title.rectTransform.At(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -3f), new Vector2(Width - 10f, 16f));
+            TopRow(_title.rectTransform, 3f, 16f);
+            _title.enableAutoSizing = true; // shrinks only when a narrow screen shrinks the toast
+            _title.fontSizeMin = 8f;
+            _title.fontSizeMax = 12f;
             _quote = UIFactory.Text("Quote", _panel.transform, string.Empty, 10, Color.white, TextAlignmentOptions.Center, FontStyles.Italic);
-            _quote.rectTransform.At(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -19f), new Vector2(Width - 10f, 14f));
+            TopRow(_quote.rectTransform, 19f, 14f);
+            _quote.enableAutoSizing = true;
+            _quote.fontSizeMin = 7f;
+            _quote.fontSizeMax = 10f;
 
             _panel.gameObject.SetActive(false);
         }
 
         public bool IsVisible => _panel.gameObject.activeSelf;
+        public RectTransform Panel => _panel.rectTransform;
         public string Title => _title.text;
         public string Quote => _quote.text;
 
@@ -99,6 +110,7 @@ namespace ResortEmpire.UI
             }
 
             if (!IsVisible) return;
+            Resize(_quote.gameObject.activeSelf ? 36f : 22f);
             _age += Time.deltaTime;
             _group.alpha = Mathf.Clamp01((ShowSeconds + FadeSeconds - _age) / FadeSeconds);
             if (_age >= ShowSeconds + FadeSeconds) Hide();
@@ -110,10 +122,27 @@ namespace ResortEmpire.UI
             _quote.text = quote;
             _quote.gameObject.SetActive(!string.IsNullOrEmpty(quote));
             _panel.color = color;
-            _panel.rectTransform.sizeDelta = new Vector2(Width, string.IsNullOrEmpty(quote) ? 22f : 36f);
+            Resize(string.IsNullOrEmpty(quote) ? 22f : 36f);
             _group.alpha = 1f;
             _age = 0f;
             _panel.gameObject.SetActive(true);
+        }
+
+        /// <summary>290 wide, or narrower when a narrow screen leaves less room left of the Coins pill.</summary>
+        private void Resize(float height)
+        {
+            var size = new Vector2(Mathf.Min(Width, _hud.StatusAreaWidth), height);
+            if (_panel.rectTransform.sizeDelta != size) _panel.rectTransform.sizeDelta = size;
+        }
+
+        /// <summary>A text row across the toast's width, <paramref name="top"/> below its top edge.</summary>
+        private static void TopRow(RectTransform text, float top, float height)
+        {
+            text.anchorMin = new Vector2(0f, 1f);
+            text.anchorMax = new Vector2(1f, 1f);
+            text.pivot = new Vector2(0.5f, 1f);
+            text.offsetMin = new Vector2(TextPadding, -top - height);
+            text.offsetMax = new Vector2(-TextPadding, -top);
         }
 
         private void Hide()

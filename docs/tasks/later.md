@@ -15,13 +15,13 @@ so whoever picks them up starts from the right numbers. All numbers are TUNING a
 
 ## Coins, Energy, Resort Value (Build doc §4.6, §4.8)
 
-- Coins = units served × `coins_per_unit` 16 × multiplier (1★ 0.4 · 2★ 0.6 · 3★ 0.8 · 4★ 1.0 · 5★ 1.2 · Perfect 1.3).
-  Paid on "Claim Rewards".
+- Coins are **built** (units served × `coins_per_unit` 16 × the rating's multiplier, top bar, Wave Complete rewards
+  strip; see docs/development.md). Still missing: paying them on "Claim Rewards" instead of when Wave Complete opens,
+  and spending them (upgrades and unlock costs, below).
 - Energy is **built** (top bar, Speed Up over an overloaded building, drop by rating, VIP drop; see
   docs/development.md). Still missing: earning Energy from a voluntary rewarded video, and offering it when the player
   has too little for Speed Up (the button simply doesn't show today).
 - Resort Value only ever grows (status/prestige). Its amounts aren't defined in the doc yet.
-- Coins go in the top bar of S1, left of Energy.
 
 ## Sudden rush (Build doc §4.6)
 

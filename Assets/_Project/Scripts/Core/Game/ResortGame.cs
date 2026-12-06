@@ -42,6 +42,7 @@ namespace ResortEmpire.Core
                 if (definition.IsOnIslandAtStart) AddBuilding(definition, hasWorker: definition.staffedAtStart);
             }
 
+            Coins = Math.Max(0, config.coins?.startingCoins ?? 0);
             ResortValue = Math.Max(0, config.resortValue?.startingValue ?? 0);
             Energy = Math.Max(0, config.energy?.startingEnergy ?? 0);
             Phase = GamePhase.AwaitingWave;
@@ -111,6 +112,12 @@ namespace ResortEmpire.Core
 
             return needs;
         }
+
+        /// <summary>
+        /// Coins (GDD §9, Build doc §4.8): what finished waves paid (<see cref="WaveResult.CoinsGain"/>). They only come
+        /// from waves, never tick up over time, and are spent between waves.
+        /// </summary>
+        public int Coins { get; private set; }
 
         /// <summary>
         /// Resort Value (GDD §7.6, Build doc §5.5): the resort's status number. It grows after each wave by the wave's
@@ -551,6 +558,10 @@ namespace ResortEmpire.Core
                 // Energy: earned by finishing the wave, by its rating. Never regenerated over time.
                 int energyGain = Config.energy?.GetGain(rating) ?? 0;
 
+                // Coins (Build doc §4.8): every unit served pays, the Sudden rush's and the VIPs' too, times the rating's
+                // multiplier. Everyone is always served (WR4), so only the rating changes the pay.
+                int coinsGain = Config.coins?.GetGain(CurrentWave.TotalServed, rating) ?? 0;
+
                 VipResult vip = null;
                 double? vipSatisfaction = WaveSatisfaction.CalculateVip(CurrentWave, vipPatience);
                 if (vipSatisfaction.HasValue)
@@ -564,7 +575,7 @@ namespace ResortEmpire.Core
                 LastWaveResult = new WaveResult(
                     CurrentWave.WaveIndex, CurrentWave.GuestCount, CurrentWave.TotalServed, CurrentWave.TotalUnits, WaveTime,
                     satisfaction, rating, gain,
-                    WaveBreakdown.Create(CurrentWave, WaveTime, Config.satisfaction, Config.breakdown), vip, energyGain);
+                    WaveBreakdown.Create(CurrentWave, WaveTime, Config.satisfaction, Config.breakdown), vip, energyGain, coinsGain);
                 SetPhase(GamePhase.WaveResolving);
             }
         }
@@ -578,6 +589,9 @@ namespace ResortEmpire.Core
             if (Phase != GamePhase.WaveResolving) return false;
 
             CompletedWaves++;
+
+            // Coins: the wave's pay (units served × Coins per unit × the rating's multiplier).
+            Coins += LastWaveResult?.CoinsGain ?? 0;
 
             // Resort Value grows with the rating; a weak wave adds 0, never less (it only ever grows). VIPs add theirs on top.
             ResortValue += LastWaveResult?.TotalResortValueGain ?? 0;

@@ -30,6 +30,13 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
 - **Guest mood bubbles**: a guest walking out of a building shows a smile, flat face or frown for 2 s, from its delay
   there: the wait for a seat plus slow service without a Worker (`WaveSatisfaction.GetGuestMood`, sprites drawn at
   runtime by `MoodBubbleArt`). Never a number (approved by the designer, design-conflicts rows 12 and 13)
+- **Coins**: every finished wave pays units served × 16 × its rating's multiplier (1★ 0.4 · 2★ 0.6 · 3★ 0.8 · 4★ 1.0 ·
+  5★ 1.2 · Perfect 1.3, Build doc §4.8), the Sudden rush's and VIPs' units included. A new game starts at 0. Shown in
+  the top bar left of Energy, and on Wave Complete in a rewards strip beside Energy and Resort Value. Credited when Wave
+  Complete opens, like those two; never during a wave (no passive income). Nothing spends them yet. Numbers in
+  `CoinsSettings` (config `coins`), tests in `CoinsTests`. The status pill and the state toast share the top bar's left
+  part up to the Coins pill (`HudView.StatusAreaWidth`): the toast shows over the status pill, and on a narrow screen
+  (16:9) both shrink so nothing runs under a currency pill.
 - **Energy**: earned after every wave by its rating (Build doc drop [0, 1, 2, 3, 5], Perfect like 5★) and from a VIP
   group in the wave (a bigger table), shown in the top bar left of Resort Value. No cap, no regeneration over time. **SPEED UP**
   shows over a building whose queue is over the bottleneck threshold while the player has the Energy (3): its service

@@ -246,7 +246,7 @@ namespace ResortEmpire.UI
             _needs = new NeedsPanelView(this, SideArea);
             _suddenRush = new SuddenRushPromptView(this, SideArea); // over the needs panel
             _speedUp = new SpeedUpView(this, IslandArea); // Energy: Speed Up over an overloaded building
-            _stateToast = new StateToastView(IslandArea); // OUR-38 / OUR-39
+            _stateToast = new StateToastView(_hud); // OUR-38 / OUR-39: in the top bar, over the status pill
             _settings = new SettingsView(this, safe, settingsIcon); // its menu moves to the front when it opens
             _workers = new WorkerAllocationView(this, safe); // last, so it draws over the HUD
             _waveComplete = new WaveCompleteView(this, canvasObject.transform); // on the canvas, so the dim also covers the notch area

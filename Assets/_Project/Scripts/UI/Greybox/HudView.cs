@@ -15,7 +15,8 @@ namespace ResortEmpire.UI
     /// <item><b>OUR-27</b>: Welcome Guests starts the wave manually.</item>
     /// </list>
     /// The settings gear takes the top bar's right corner (<see cref="SettingsView"/>). Resort Value sits left of it,
-    /// Energy left of Resort Value; Coins join the top bar in a later sprint, left of Energy.
+    /// Energy left of Resort Value, and Coins left of Energy. The status pill and the state toast share the part left of
+    /// Coins (<see cref="StatusAreaWidth"/>); on a narrow screen the status pill shrinks so the pills never overlap.
     /// </summary>
     internal sealed class HudView
     {
@@ -23,6 +24,8 @@ namespace ResortEmpire.UI
         private const float ForecastIconSize = 18f;
 
         private readonly GreyboxUI _owner;
+        private readonly RectTransform _topBar;
+        private readonly RectTransform _statusPill;
         private readonly TextMeshProUGUI _status;
         private readonly TextMeshProUGUI _resortValue;
         private readonly RectTransform _resortValuePill;
@@ -34,11 +37,19 @@ namespace ResortEmpire.UI
         private const float ResortValuePillWidth = 190f;
         private const float EnergyPillWidth = 110f;
         private const float PillGap = 6f;
+        private const float CoinsPillWidth = 116f;
+        private const float StatusPillWidth = 230f;
+        private const float MinStatusPillWidth = 100f;
         private readonly TextMeshProUGUI _energy;
         private readonly RectTransform _energyPill;
+        private readonly TextMeshProUGUI _coins;
+        private readonly RectTransform _coinsPill;
 
         /// <summary>Right edge of the Energy pill: just left of the Resort Value pill.</summary>
         private static float EnergyX(float resortValueX) => resortValueX - ResortValuePillWidth - PillGap;
+
+        /// <summary>Right edge of the Coins pill: just left of the Energy pill.</summary>
+        private static float CoinsX(float resortValueX) => EnergyX(resortValueX) - EnergyPillWidth - PillGap;
         private readonly GameObject _forecastPanel;
         private readonly TextMeshProUGUI _title;
         private readonly TextMeshProUGUI _subtitle;
@@ -52,7 +63,7 @@ namespace ResortEmpire.UI
         {
             _owner = owner;
 
-            RectTransform topBar = UIFactory.Rect("TopBar", root);
+            RectTransform topBar = _topBar = UIFactory.Rect("TopBar", root);
             topBar.anchorMin = new Vector2(0f, 1f);
             topBar.anchorMax = new Vector2(1f, 1f);
             topBar.pivot = new Vector2(0.5f, 1f);
@@ -60,11 +71,14 @@ namespace ResortEmpire.UI
             topBar.offsetMax = new Vector2(-6f, -4f);
 
             Image pill = UIFactory.Panel("Status", topBar, UIFactory.Paper);
-            pill.rectTransform.At(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(230f, 28f));
+            _statusPill = pill.rectTransform.At(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(StatusPillWidth, 28f));
             Image accent = UIFactory.Panel("Accent", pill.transform, GreyboxPalette.Primary);
             accent.rectTransform.At(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(6f, 0f), new Vector2(8f, 16f));
             _status = UIFactory.Text("Label", pill.transform, string.Empty, 13, UIFactory.Ink, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
             _status.rectTransform.Fill(20, 8, 0, 0);
+            _status.enableAutoSizing = true; // shrinks only when the status pill does, on a narrow screen
+            _status.fontSizeMin = 9f;
+            _status.fontSizeMax = 13f;
 
             // Resort Value: right of the top bar, left of the settings gear. More currencies join to its left later.
             Image valuePill = UIFactory.Panel("ResortValue", topBar, UIFactory.Paper);
@@ -83,6 +97,15 @@ namespace ResortEmpire.UI
             energyLabel.rectTransform.Fill(10, 50, 0, 0);
             _energy = UIFactory.Text("Value", energyPill.transform, string.Empty, 14, GreyboxPalette.Energy, TextAlignmentOptions.MidlineRight, FontStyles.Bold);
             _energy.rectTransform.Fill(60, 10, 0, 0);
+
+            // Coins: left of Energy. Paid by finished waves, spent on upgrades and unlocks between waves.
+            Image coinsPill = UIFactory.Panel("Coins", topBar, UIFactory.Paper);
+            _coinsPill = coinsPill.rectTransform;
+            _coinsPill.At(new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(CoinsX(ResortValueBesideGear), 0f), new Vector2(CoinsPillWidth, 28f));
+            TextMeshProUGUI coinsLabel = UIFactory.Text("Label", coinsPill.transform, GameText.CoinsLabel, 11, UIFactory.Ink.WithAlpha(0.75f), TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+            coinsLabel.rectTransform.Fill(10, 66, 0, 0);
+            _coins = UIFactory.Text("Value", coinsPill.transform, string.Empty, 14, GreyboxPalette.Coins, TextAlignmentOptions.MidlineRight, FontStyles.Bold);
+            _coins.rectTransform.Fill(46, 10, 0, 0);
 
             Image panel = UIFactory.SidePanel("ForecastPanel", sideArea);
             _forecastPanel = panel.gameObject;
@@ -120,10 +143,22 @@ namespace ResortEmpire.UI
         public RectTransform ForecastPanel => (RectTransform)_forecastPanel.transform;
         public bool ForecastVisible => _forecastPanel.activeSelf;
         public string StatusText => _status.text;
+        public RectTransform StatusPill => _statusPill;
+
+        /// <summary>The top bar itself: the state toast shows in its left part, over the status pill.</summary>
+        public RectTransform TopBar => _topBar;
+
+        /// <summary>
+        /// Width of the top bar's left part, from its left edge to just before the Coins pill. The status pill and the
+        /// state toast stay inside it, so neither ever runs under a currency pill.
+        /// </summary>
+        public float StatusAreaWidth { get; private set; } = StatusPillWidth;
         public string ResortValueText => _resortValue.text;
         public RectTransform ResortValuePill => _resortValuePill;
         public string EnergyText => _energy.text;
         public RectTransform EnergyPill => _energyPill;
+        public string CoinsText => _coins.text;
+        public RectTransform CoinsPill => _coinsPill;
 
         public int VisibleForecastRows
         {
@@ -154,6 +189,16 @@ namespace ResortEmpire.UI
             if (_energy.text != energy) _energy.text = energy;
             float energyX = EnergyX(valueX);
             if (!Mathf.Approximately(_energyPill.anchoredPosition.x, energyX)) _energyPill.anchoredPosition = new Vector2(energyX, 0f);
+
+            string coins = GameText.Coins(game.Coins);
+            if (_coins.text != coins) _coins.text = coins;
+            float coinsX = CoinsX(valueX);
+            if (!Mathf.Approximately(_coinsPill.anchoredPosition.x, coinsX)) _coinsPill.anchoredPosition = new Vector2(coinsX, 0f);
+
+            // The pills are anchored right, so on a narrow screen (16:9) they reach further left: the status pill gives way.
+            StatusAreaWidth = _topBar.rect.width + coinsX - CoinsPillWidth - PillGap;
+            float statusWidth = Mathf.Clamp(StatusAreaWidth, MinStatusPillWidth, StatusPillWidth);
+            if (!Mathf.Approximately(_statusPill.sizeDelta.x, statusWidth)) _statusPill.sizeDelta = new Vector2(statusWidth, 28f);
 
             bool awaiting = game.Phase == GamePhase.AwaitingWave;
             _forecastPanel.SetActive(awaiting);
