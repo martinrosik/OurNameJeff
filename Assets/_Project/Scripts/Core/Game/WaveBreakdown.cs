@@ -15,9 +15,11 @@ namespace ResortEmpire.Core
         public static readonly WaveBreakdown Empty = new WaveBreakdown(Array.Empty<NeedId>(), Array.Empty<NeedId>(), Array.Empty<NeedId>());
 
         public WaveBreakdown(
-            IReadOnlyList<NeedId> wentGreat, IReadOnlyList<NeedId> needsWorker, IReadOnlyList<NeedId> needsCapacity, NeedId? upgradeNeed = null)
+            IReadOnlyList<NeedId> wentGreat, IReadOnlyList<NeedId> needsWorker, IReadOnlyList<NeedId> needsCapacity,
+            NeedId? upgradeNeed = null, double upgradeBottleneckSeconds = 0)
         {
             UpgradeNeed = upgradeNeed;
+            UpgradeBottleneckSeconds = upgradeNeed.HasValue ? Math.Max(0, upgradeBottleneckSeconds) : 0;
             WentGreat = wentGreat ?? Array.Empty<NeedId>();
             NeedsWorker = needsWorker ?? Array.Empty<NeedId>();
             NeedsCapacity = needsCapacity ?? Array.Empty<NeedId>();
@@ -37,6 +39,9 @@ namespace ResortEmpire.Core
         /// Ties go to the first need in the wave's order. Null when no need was in BOTTLENECK.
         /// </summary>
         public NeedId? UpgradeNeed { get; }
+
+        /// <summary>OUR-51: seconds of wave time <see cref="UpgradeNeed"/> spent in BOTTLENECK; 0 when there is none.</summary>
+        public double UpgradeBottleneckSeconds { get; }
 
         /// <summary>The breakdown of a finished <paramref name="wave"/> that lasted <paramref name="duration"/> seconds.</summary>
         public static WaveBreakdown Create(WaveSimulation wave, double duration, SatisfactionSettings satisfaction, WaveBreakdownSettings settings)
@@ -62,7 +67,7 @@ namespace ResortEmpire.Core
                 else needsCapacity.Add(need);
             }
 
-            return new WaveBreakdown(wentGreat, needsWorker, needsCapacity, upgradeNeed);
+            return new WaveBreakdown(wentGreat, needsWorker, needsCapacity, upgradeNeed, longestBottleneck);
         }
 
         /// <summary>One need's satisfaction in %: the Wave Satisfaction formula over only that need's guests.</summary>
