@@ -42,11 +42,8 @@ namespace ResortEmpire.Core
         [Tooltip("Sudden rush (Build doc §4.6): extra guests at the building that has no Worker right then. Off in the tutorial.")]
         public bool suddenRushEnabled = true;
 
-        [Tooltip("Sudden rush: the wave (1-based) that always has one (Build doc rush_wave: 2). Earlier waves never have one.")]
+        [Tooltip("Sudden rush: the only wave (1-based) that has one (Build doc rush_wave: 2).")]
         [Min(1)] public int suddenRushWave = 2;
-
-        [Tooltip("Sudden rush: chance (0–1) that a later wave has one too. Not in the Build doc (it only has wave 2); waves that debut a need never get one (§4.8). TUNING.")]
-        [Range(0f, 1f)] public float suddenRushChance = 0.5f;
 
         [Tooltip("Sudden rush: wave time it starts, in seconds (Build doc rush_time_s: 45). A fixed moment inside the arrivals, before waveTimer.")]
         [Min(0f)] public float suddenRushTime = 45f;

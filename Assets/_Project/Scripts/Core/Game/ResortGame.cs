@@ -26,9 +26,7 @@ namespace ResortEmpire.Core
         private readonly Random _random;
 
         /// <param name="random">
-        /// Sudden rush: decides whether a wave after <see cref="WaveSettings.suddenRushWave"/> gets one too
-        /// (<see cref="WaveSettings.suddenRushChance"/>). Null: only the rush wave itself has one. The game passes one
-        /// (<c>GameController</c>).
+        /// VIP guests: decides which later waves offer a VIP group. The game passes one (<c>GameController</c>).
         /// </param>
         public ResortGame(GameConfig config, Random random = null)
         {
@@ -800,21 +798,17 @@ namespace ResortEmpire.Core
         public bool ContinueAfterWave() => ClaimRewards();
 
         /// <summary>
-        /// Sudden rush: whether wave <paramref name="waveIndex"/> gets one (Build doc §4.6, §4.8). Always in the rush
-        /// wave (wave 2); in later waves by <see cref="WaveSettings.suddenRushChance"/>; never before the rush wave, and
-        /// never in a wave that debuts a need (W4 Relax, W7 Ocean View), so two new things don't come at once.
+        /// Sudden rush: whether wave <paramref name="waveIndex"/> gets one (Build doc §4.2, §4.6, §4.8). Only the rush
+        /// wave (<see cref="WaveSettings.suddenRushWave"/>, wave 2) has one, and never if that wave debuts a need
+        /// (W4 Relax, W7 Ocean View), so two new things don't come at once.
         /// </summary>
-        public bool HasSuddenRush(int waveIndex) => HasSuddenRush(Config, waveIndex, _random);
+        public bool HasSuddenRush(int waveIndex) => HasSuddenRush(Config, waveIndex);
 
-        internal static bool HasSuddenRush(GameConfig config, int waveIndex, Random random)
+        internal static bool HasSuddenRush(GameConfig config, int waveIndex)
         {
             WaveSettings settings = config.wave;
             if (!settings.suddenRushEnabled || waveIndex < 0 || waveIndex >= config.waves.Count) return false;
-
-            int rushWaveIndex = settings.suddenRushWave - 1;
-            if (waveIndex < rushWaveIndex || IsDebutWave(config, waveIndex)) return false;
-            if (waveIndex == rushWaveIndex) return true;
-            return random != null && random.NextDouble() < settings.suddenRushChance;
+            return waveIndex == settings.suddenRushWave - 1 && !IsDebutWave(config, waveIndex);
         }
 
         /// <summary>

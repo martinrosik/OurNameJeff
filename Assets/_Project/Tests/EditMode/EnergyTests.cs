@@ -470,7 +470,6 @@ namespace ResortEmpire.Tests
         {
             _config.wave.suddenRushEnabled = true;
             _config.wave.suddenRushWave = 1;
-            _config.wave.suddenRushChance = 1f;
         }
 
         [Test]
