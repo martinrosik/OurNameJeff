@@ -24,6 +24,10 @@ namespace ResortEmpire.UI
     {
         private const float Width = 280f;
         private const float Height = 78f;
+        private const float Bottom = 26f;
+
+        /// <summary>The card's top edge, measured up from the bottom of the side area (the needs rows stay above it).</summary>
+        internal const float TopFromBottom = Bottom + Height;
 
         private readonly GreyboxUI _owner;
         private readonly GameObject _card;
@@ -40,7 +44,7 @@ namespace ResortEmpire.UI
 
             // At the bottom of the side panel, under the need rows and above the panel's hint line.
             Image card = UIFactory.Panel("SuddenRushPrompt", sideArea, GreyboxPalette.Primary);
-            card.rectTransform.At(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(10f, 26f), new Vector2(Width, Height));
+            card.rectTransform.At(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(10f, Bottom), new Vector2(Width, Height));
             _card = card.gameObject;
 
             _title = UIFactory.Text("Title", card.transform, string.Empty, 14, Color.white, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
@@ -68,6 +72,7 @@ namespace ResortEmpire.UI
         }
 
         public bool IsVisible => _card.activeSelf;
+        internal RectTransform Card => (RectTransform)_card.transform;
         public string Title => _title.text;
         public string Detail => _detail.text;
         public Button MoveWorkerButton { get; }

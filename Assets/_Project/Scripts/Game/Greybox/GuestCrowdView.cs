@@ -30,8 +30,8 @@ namespace ResortEmpire.Game
     /// </para>
     /// <para>
     /// <b>Mood bubbles:</b> when a guest walks out of a building, a bubble above it shows for a moment how that visit
-    /// went: a smile, a flat face or a frown, from its delay there, the wait for a seat plus slow service without a
-    /// Worker (<see cref="WaveSatisfaction.GetGuestMood"/>, the same thresholds Wave Satisfaction uses). Approved by the designer (docs/design-conflicts.md, row 12).
+    /// went: a smile, a flat face or a frown, from how long it waited for a seat there, never the service time
+    /// (<see cref="WaveSatisfaction.GetGuestMood"/>, the same thresholds Wave Satisfaction uses). Approved by the designer (docs/design-conflicts.md, row 12).
     /// Each such visit also feeds the live satisfaction bar and its comment on the Wave Needs Panel
     /// (<see cref="TryGetShownSatisfaction"/>, <see cref="LatestFeedback"/>; design-conflicts row 4).
     /// </para>
@@ -96,6 +96,7 @@ namespace ResortEmpire.Game
         private readonly Dictionary<NeedId, Building> _buildings = new Dictionary<NeedId, Building>();
         private readonly System.Random _random = new System.Random(34);
         private WaveSimulation _wave;
+        private int _bottleneckThreshold = 4;
         private GuestPlan _plan;
         private int _nextGuest;
         private bool _replannedForRush;
@@ -154,6 +155,25 @@ namespace ResortEmpire.Game
             new NeedStatus(core.Need, core.Total, core.Arrived, GetShownWaiting(need), GetShownSeated(need), GetShownServed(need));
 
         /// <summary>
+        /// A need's state as the island shows it. The Core counts a unit as queuing the moment it arrives, while its
+        /// guest may still be on the way (or in another building), so its BOTTLENECK can come before the queue is
+        /// there to see. The island uses the Core's own rule on the queue it shows: BOTTLENECK only once more guests
+        /// stand in line at the building than <see cref="WaveSettings.bottleneckThreshold"/> (4), RECOVERING only while
+        /// someone still stands there. Until then the need shows as OK: no "Queue growing!", red glow, warning toast
+        /// or Speed Up over a building whose queue the player can't see yet.
+        /// </summary>
+        public NeedState GetShownState(NeedId need, NeedState core)
+        {
+            int shownWaiting = GetShownWaiting(need);
+            switch (core)
+            {
+                case NeedState.Bottleneck: return shownWaiting > _bottleneckThreshold ? core : NeedState.Ok;
+                case NeedState.Recovering: return shownWaiting > 0 ? core : NeedState.Ok;
+                default: return core;
+            }
+        }
+
+        /// <summary>
         /// Queue squares shown: guests at the building who found every seat taken. A queue square only appears once
         /// the seats are full on the island, never ahead of it because the Core already seated someone still walking.
         /// </summary>
@@ -208,6 +228,7 @@ namespace ResortEmpire.Game
         public void Refresh(ResortGame game, IslandView island)
         {
             _satisfaction = game.Config.satisfaction;
+            if (game.Config.wave != null) _bottleneckThreshold = Mathf.Max(1, game.Config.wave.bottleneckThreshold);
             _vipPatience = game.GetVipPatience(); // VIP guests: judged with their shorter patience (bubbles and live bar alike)
 
             if (game.CurrentWave != _wave)
@@ -366,7 +387,7 @@ namespace ResortEmpire.Game
 
         /// <summary>
         /// The guest has just walked out of the building of <paramref name="visit"/>: a bubble above it shows how much
-        /// its visit there was delayed (waiting for a seat, or slow service without a Worker).
+        /// it waited for a seat there (the service time never counts).
         /// </summary>
         private void ShowMood(Walker walker, GuestVisit visit)
         {
@@ -505,8 +526,9 @@ namespace ResortEmpire.Game
 
                 default: // Inside: waits to be served here, then walks on to its next building or back to the boat
                     walker.InsideTime += dt;
-                    // Once the Core has served everyone, nobody sits out the rest of its service time (OUR-35: resolving is short).
-                    bool stayedLongEnough = walker.InsideTime >= GetServiceSeconds(walker.CurrentVisit) || _wave.IsFinished;
+                    // Every guest sits out its building's service time, also at the end of the wave: nobody rushes out
+                    // the moment the Core has served everyone, so the last guests leave one by one, as they were served.
+                    bool stayedLongEnough = walker.InsideTime >= GetServiceSeconds(walker.CurrentVisit);
                     if (!stayedLongEnough || !IsServed(walker.CurrentVisit)) return true;
 
                     if (walker.NextVisit >= walker.Guest.Count)

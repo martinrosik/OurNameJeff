@@ -5,7 +5,7 @@ namespace ResortEmpire.Core
 {
     /// <summary>
     /// Wave Satisfaction (Build doc §4.4): computed once at the end of the wave from every need unit's delay
-    /// (arrival → served, minus a staffed service time, so slow service counts too; design-conflicts row 13), never
+    /// (its wait for a seat, arrival → seated; the service time never counts, Build doc §4.4), never
     /// from the state at the end. During the wave the Wave Needs Panel shows the same
     /// formula over the guests that have walked out so far (designer decision, docs/design-conflicts.md row 4).
     /// <code>

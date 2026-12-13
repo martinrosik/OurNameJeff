@@ -48,7 +48,7 @@ namespace ResortEmpire.Game
 
         private static readonly string[] NeutralComments =
         {
-            "The {0} was okay, a bit slow.",
+            "The {0} was okay, a bit of a wait.",
             "Not bad, but I waited a while.",
             "Fine. Could be quicker.",
         };
@@ -62,7 +62,7 @@ namespace ResortEmpire.Game
 
         /// <summary>
         /// Live satisfaction bar: what a guest says as it walks out of a building, from its mood (the same one as its
-        /// bubble): glad when it was served quickly, annoyed when it waited long or the service was slow. <paramref name="number"/> picks one of
+        /// bubble): glad when it got a seat quickly, annoyed when it waited long for one. <paramref name="number"/> picks one of
         /// a few lines, so guests in a row don't all say the same.
         /// </summary>
         public static string GuestFeedback(ResortGame game, NeedId need, GuestMood mood, int number)

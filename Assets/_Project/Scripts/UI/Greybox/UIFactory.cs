@@ -20,17 +20,22 @@ namespace ResortEmpire.UI
         private static Sprite _roomsIcon;
         private static Sprite _drinksIcon;
         private static Sprite _foodIcon;
+        private static Sprite _relaxIcon;
+        private static Sprite _oceanViewIcon;
 
-        public static void Init(Sprite rounded, Sprite star, Sprite roomsIcon, Sprite drinksIcon, Sprite foodIcon)
+        public static void Init(Sprite rounded, Sprite star, Sprite roomsIcon, Sprite drinksIcon, Sprite foodIcon,
+            Sprite relaxIcon = null, Sprite oceanViewIcon = null)
         {
             _rounded = rounded;
             _star = star;
             _roomsIcon = roomsIcon;
             _drinksIcon = drinksIcon;
             _foodIcon = foodIcon;
+            _relaxIcon = relaxIcon;
+            _oceanViewIcon = oceanViewIcon;
         }
 
-        /// <summary>A need's white Figma icon, tinted by the panels, or null for a need that has no icon yet.</summary>
+        /// <summary>A need's white icon (Figma for Rooms, Drinks and Food), tinted by the panels, or null when it has none.</summary>
         public static Sprite GetNeedIcon(NeedId need)
         {
             switch (need)
@@ -38,6 +43,8 @@ namespace ResortEmpire.UI
                 case NeedId.Rooms: return _roomsIcon;
                 case NeedId.Drinks: return _drinksIcon;
                 case NeedId.Food: return _foodIcon;
+                case NeedId.Relax: return _relaxIcon;
+                case NeedId.OceanView: return _oceanViewIcon;
                 default: return null;
             }
         }

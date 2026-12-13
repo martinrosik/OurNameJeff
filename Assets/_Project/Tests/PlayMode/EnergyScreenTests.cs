@@ -81,7 +81,16 @@ namespace ResortEmpire.Tests
             Game.Config.wave.suddenRushWave = 1;
             Assert.IsTrue(Game.StartWave());
             Game.Tick(Game.Config.wave.incomingDuration);
-            for (int i = 0; i < 55; i++) Game.Tick(1);
+            // Play in step with the walking guests until the island shows the Restaurant's queue (its warning comes with it).
+            BuildingView restaurant = _island.GetView(BuildingId.Restaurant);
+            while (Game.WaveTime < 55 || (restaurant.ShownState != NeedState.Bottleneck && Game.WaveTime < 120))
+            {
+                Game.Tick(0.05);
+                _island.Guests.FastForward(0.05f);
+                _island.Refresh();
+            }
+
+            yield return null;
             yield return null;
             Assert.AreEqual(NeedState.Bottleneck, Game.GetBuildingState(BuildingId.Restaurant));
             Assert.AreEqual(NeedState.Ok, Game.GetBuildingState(BuildingId.Reception));

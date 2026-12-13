@@ -40,6 +40,16 @@ namespace ResortEmpire.Tests
             return game;
         }
 
+        /// <summary>
+        /// Wave 1 untouched with Food 12: the Restaurant without a Worker (about 36 s per guest) can't keep up, so its
+        /// guests queue. Only the wait for a seat counts (Build doc §4.4), so a slow building scores low only with a queue.
+        /// </summary>
+        private ResortGame PlayWave1WithABusyRestaurant()
+        {
+            _config.waves[0].food = 12;
+            return PlayWave1Untouched();
+        }
+
         /// <summary>A wave of one need with <paramref name="seats"/> seats, served at <paramref name="speed"/> progress per second.</summary>
         private WaveSimulation OneNeedWave(NeedId need, int units, double waveTimer, int seats, System.Func<double> speed)
         {
@@ -51,9 +61,19 @@ namespace ResortEmpire.Tests
         private double EmptySpeed => 1.0 / _config.wave.GetServiceSeconds(false);
 
         [Test]
-        public void Wave1UntouchedRoomsAndDrinksWentGreatAndFoodNeedsAWorker()
+        public void Wave1UntouchedEveryNeedWentGreatSinceNobodyQueued()
         {
             WaveBreakdown breakdown = PlayWave1Untouched().LastWaveResult.Breakdown;
+
+            CollectionAssert.AreEqual(new[] { NeedId.Rooms, NeedId.Drinks, NeedId.Food }, breakdown.WentGreat,
+                "The Restaurant is slow without a Worker, but nobody waited for a seat: service time never counts.");
+            CollectionAssert.IsEmpty(breakdown.NeedsWorker.Concat(breakdown.NeedsCapacity));
+        }
+
+        [Test]
+        public void ABusyRestaurantWithoutAWorkerNeedsAWorker()
+        {
+            WaveBreakdown breakdown = PlayWave1WithABusyRestaurant().LastWaveResult.Breakdown;
 
             CollectionAssert.AreEqual(new[] { NeedId.Rooms, NeedId.Drinks }, breakdown.WentGreat);
             CollectionAssert.AreEqual(new[] { NeedId.Food }, breakdown.NeedsWorker, "The Restaurant served without a Worker all wave.");
@@ -99,7 +119,7 @@ namespace ResortEmpire.Tests
         {
             Settings.noWorkerShare = 1f;
 
-            WaveBreakdown breakdown = PlayWave1Untouched().LastWaveResult.Breakdown;
+            WaveBreakdown breakdown = PlayWave1WithABusyRestaurant().LastWaveResult.Breakdown;
 
             CollectionAssert.IsEmpty(breakdown.NeedsWorker);
             CollectionAssert.AreEqual(new[] { NeedId.Food }, breakdown.NeedsCapacity);
@@ -119,7 +139,7 @@ namespace ResortEmpire.Tests
         [Test]
         public void ANeedsSatisfactionUsesOnlyItsOwnGuests()
         {
-            ResortGame game = PlayWave1Untouched();
+            ResortGame game = PlayWave1WithABusyRestaurant();
 
             Assert.AreEqual(100, WaveBreakdown.GetNeedSatisfaction(game.CurrentWave, NeedId.Rooms, _config.satisfaction), 1e-6);
             Assert.Less(WaveBreakdown.GetNeedSatisfaction(game.CurrentWave, NeedId.Food, _config.satisfaction), game.LastWaveResult.Satisfaction,

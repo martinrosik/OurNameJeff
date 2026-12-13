@@ -5,13 +5,13 @@ namespace ResortEmpire.Core
 {
     /// <summary>
     /// Wave Satisfaction and rating (Build doc §4.4, §4.8 parameter table). Defaults are the Build doc values; tune
-    /// them in the config asset, not here. All values are percent (0–100) or seconds of delay (arrival → served,
-    /// minus a staffed service time).
+    /// them in the config asset, not here. All values are percent (0–100) or seconds of waiting for a seat
+    /// (arrival → seated; the service time never counts).
     /// </summary>
     [Serializable]
     public sealed class SatisfactionSettings
     {
-        [Tooltip("patience_grace: a guest delayed up to this many seconds counts 100 % (doc: 10 s, TUNING 3–30). Delay = arrival → served, minus a staffed service time, so a wait for a seat and slow service without a Worker both count.")]
+        [Tooltip("patience_grace: a guest delayed up to this many seconds counts 100 % (doc: 10 s, TUNING 3–30). Only the wait for a seat (arrival → seated) counts; the service time never does, with or without a Worker.")]
         [Min(0f)] public float patienceGrace = 10f;
 
         [Tooltip("patience_floor_after: from this many seconds of delay a guest counts only unitFloor; between patienceGrace and this it falls linearly (doc: 30 s, TUNING 15–60).")]

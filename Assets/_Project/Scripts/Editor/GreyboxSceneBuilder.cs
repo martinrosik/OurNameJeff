@@ -97,6 +97,8 @@ namespace ResortEmpire.Editor
             SetReference(ui, "roomsIcon", LoadNeedIcon(NeedId.Rooms));
             SetReference(ui, "drinksIcon", LoadNeedIcon(NeedId.Drinks));
             SetReference(ui, "foodIcon", LoadNeedIcon(NeedId.Food));
+            SetReference(ui, "relaxIcon", LoadNeedIcon(NeedId.Relax));
+            SetReference(ui, "oceanViewIcon", LoadNeedIcon(NeedId.OceanView));
             SetReference(ui, "settingsIcon", GreyboxArtGenerator.SettingsIcon);
 
             EditorSceneManager.MarkSceneDirty(scene);

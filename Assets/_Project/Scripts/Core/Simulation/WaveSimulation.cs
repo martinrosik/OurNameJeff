@@ -12,8 +12,8 @@ namespace ResortEmpire.Core
     /// runs out. Arrivals are processed in time order from a precomputed schedule, so the result never depends on
     /// the frame rate. Only needs with a building on the island spawn (WR9). An arriving unit takes a free seat,
     /// or waits in the building's FIFO queue (the arrival time is kept for waiting time and satisfaction later).
-    /// Each unit's delay (arrival → served, minus a staffed service time, so a slow building counts too) is recorded
-    /// when it is served (<see cref="GetDelays"/>) for the Wave Satisfaction on Wave Complete.
+    /// Each unit's delay, its wait for a seat (arrival → seated; the service itself never counts, Build doc §4.4, AC1b),
+    /// is recorded when it sits down (<see cref="GetDelays"/>) for the Wave Satisfaction on Wave Complete.
     /// </para>
     /// <para>
     /// <b>OUR-41 drain:</b> after the arrival timer nobody new comes, but nobody leaves either (WR4): every unit
@@ -336,17 +336,16 @@ namespace ResortEmpire.Core
         }
 
         /// <summary>
-        /// Wave Satisfaction: the delay of each unit of a need that has been served (arrival → served, minus a staffed
-        /// service time, in seconds), in the order they were served. Empty for a need that isn't in this wave.
+        /// Wave Satisfaction: the delay of each unit of a need that has been served (its wait for a seat, arrival →
+        /// seated, in seconds), in the order they sat down. Empty for a need that isn't in this wave.
         /// </summary>
         public IReadOnlyList<double> GetDelays(NeedId need) =>
             _needs.TryGetValue(need, out NeedQueue queue) ? queue.Delays : (IReadOnlyList<double>)Array.Empty<double>();
 
         /// <summary>
         /// Guest mood bubbles: the delay of unit <paramref name="unit"/> (0-based, arrival order) of a need: its wait for
-        /// a seat plus however much longer than a staffed service its service took. Units sit down first come, first
-        /// served and every seated unit progresses at the same speed, so the n-th delay recorded is unit n's. False
-        /// while the unit hasn't been served yet, or for a need that isn't in this wave.
+        /// a seat (the service time never counts). Units sit down first come, first served, so the n-th delay recorded
+        /// is unit n's. False while the unit is still in the queue, or for a need that isn't in this wave.
         /// </summary>
         public bool TryGetDelay(NeedId need, int unit, out double delaySeconds)
         {
@@ -637,13 +636,10 @@ namespace ResortEmpire.Core
             /// <summary>Work left (1 - progress) of each seated unit, in the order they sat down.</summary>
             private readonly List<double> _remaining = new List<double>();
 
-            /// <summary>Arrival time of each seated unit, in the same order as <see cref="_remaining"/>.</summary>
-            private readonly List<double> _seatedArrivalTimes = new List<double>();
-
-            /// <summary>A staffed building's service time: only the time beyond it counts as a delay.</summary>
+            /// <summary>A staffed building's service time: a building serving slower than this counts as slow service (Wave Complete breakdown).</summary>
             private readonly double _normalServiceSeconds;
 
-            /// <summary>Wave Satisfaction: delay (arrival → served, minus a staffed service time) of every unit that has been served.</summary>
+            /// <summary>Wave Satisfaction: delay (wait for a seat, arrival → seated) of every unit that has sat down, in that order.</summary>
             private readonly List<double> _delays = new List<double>();
 
             public IReadOnlyList<double> Delays => _delays;
@@ -711,9 +707,7 @@ namespace ResortEmpire.Core
             /// <summary>The unit on <paramref name="seat"/> is done: its delay is recorded and the next in line sits down.</summary>
             private void Serve(int seat, double now)
             {
-                _delays.Add(Math.Max(0, now - _seatedArrivalTimes[seat] - _normalServiceSeconds));
                 _remaining.RemoveAt(seat);
-                _seatedArrivalTimes.RemoveAt(seat);
                 Served++;
                 SeatNextInLine(now);
             }
@@ -724,7 +718,7 @@ namespace ResortEmpire.Core
                 if (_remaining.Count < Seats)
                 {
                     _remaining.Add(1);
-                    _seatedArrivalTimes.Add(time); // a free seat: no waiting (AC1b)
+                    _delays.Add(0); // a free seat: no waiting, however long its service takes (AC1b)
                 }
                 else
                 {
@@ -738,7 +732,7 @@ namespace ResortEmpire.Core
                 {
                     double arrivalTime = Waiting.Dequeue();
                     _remaining.Add(1);
-                    _seatedArrivalTimes.Add(arrivalTime);
+                    _delays.Add(Math.Max(0, now - arrivalTime)); // only the wait for a seat counts, never the service (Build doc §4.4)
                 }
             }
         }

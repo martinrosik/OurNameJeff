@@ -9,7 +9,7 @@ namespace ResortEmpire.UI
 {
     /// <summary>
     /// Live satisfaction bar at the top of the Wave Needs Panel (Figma S2, designer decision in docs/design-conflicts.md
-    /// row 4): "SATISFACTION  86%" with the stars reached so far, a bar with marks at the 3, 4 and 5 star thresholds,
+    /// row 4): "SATISFACTION  86%" with the stars reached so far, a bar with marks at the 1 to 5 star thresholds,
     /// and under it what the last guest said as it walked out of a building.
     /// <para>
     /// It counts only the guests that have walked out (<see cref="GuestCrowdView.TryGetShownSatisfaction"/>), with the
@@ -29,8 +29,9 @@ namespace ResortEmpire.UI
         private const int StarCount = 5;
         private const float CommentPopSeconds = 0.25f;
 
-        // Marks on the bar for these tiers: 3, 4 and 5 stars (Figma S2).
-        private static readonly WaveRating[] MarkedTiers = { WaveRating.ThreeStars, WaveRating.FourStars, WaveRating.FiveStars };
+        // Marks on the bar for every star tier, 1 to 5 (Figma S2 showed only 3, 4 and 5; the team wants all five).
+        private static readonly WaveRating[] MarkedTiers =
+            { WaveRating.OneStar, WaveRating.TwoStars, WaveRating.ThreeStars, WaveRating.FourStars, WaveRating.FiveStars };
 
         private readonly TextMeshProUGUI _value;
         private readonly List<Image> _stars = new List<Image>();
@@ -115,7 +116,13 @@ namespace ResortEmpire.UI
         /// <summary>The face next to the comment; null before the first guest.</summary>
         public Sprite CommentFace => _face.enabled ? _face.sprite : null;
 
-        /// <summary>Where each 3/4/5-star mark sits along the bar, from 0 to 1.</summary>
+        /// <summary>How many star marks the bar has (one per tier, 1 to 5).</summary>
+        public int MarkCount => _marks.Count;
+
+        /// <summary>The star count a mark is for (index 0 = 1 star).</summary>
+        public int GetMarkTier(int index) => (int)MarkedTiers[index];
+
+        /// <summary>Where each 1 to 5 star mark sits along the bar (index 0 = 1 star), from 0 to 1.</summary>
         public float GetMarkFraction(int index) => (_marks[index].anchoredPosition.x - Left) / BarWidth;
 
         public void Refresh(ResortGame game, GuestCrowdView guests)
