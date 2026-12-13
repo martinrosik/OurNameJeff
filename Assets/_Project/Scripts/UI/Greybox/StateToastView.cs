@@ -72,7 +72,8 @@ namespace ResortEmpire.UI
         public string Title => _title.text;
         public string Quote => _quote.text;
 
-        public void Refresh(ResortGame game)
+        /// <param name="guests">The walking guests: a warning only once the island shows the queue. Null uses the Core's states.</param>
+        public void Refresh(ResortGame game, GuestCrowdView guests = null)
         {
             if (game != _game)
             {
@@ -113,6 +114,7 @@ namespace ResortEmpire.UI
                 _knownLevels[building.Id] = building.Level;
 
                 NeedState state = game.GetNeedState(building.Need);
+                if (guests != null) state = guests.GetShownState(building.Need, state);
                 _lastStates.TryGetValue(building.Need, out NeedState last);
                 _lastStates[building.Need] = state;
                 if (state == last || game.Phase != GamePhase.WaveActive) continue;

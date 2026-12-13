@@ -327,9 +327,11 @@ namespace ResortEmpire.Tests
             Assert.AreEqual(GameText.NoGuestFeedbackYet, meter.CommentText, "... and no guest has said anything.");
             Assert.IsNull(meter.CommentFace);
             float[] thresholds = Game.Config.satisfaction.ratingThresholds;
-            for (int i = 0; i < 3; i++)
+            Assert.AreEqual(5, meter.MarkCount, "A mark for every star tier, 1 to 5.");
+            for (int i = 0; i < 5; i++)
             {
-                Assert.AreEqual(thresholds[2 + i] / 100f, meter.GetMarkFraction(i), 1e-3f, "Marks at the config's 3, 4 and 5 star thresholds.");
+                Assert.AreEqual(i + 1, meter.GetMarkTier(i));
+                Assert.AreEqual(thresholds[i] / 100f, meter.GetMarkFraction(i), 1e-3f, "Marks at the config's 1 to 5 star thresholds.");
             }
 
             Game.CurrentWave.FinishService(NeedId.Rooms);
@@ -590,7 +592,13 @@ namespace ResortEmpire.Tests
             {
                 Game.StartWave();
                 Game.Tick(Game.Config.wave.incomingDuration);
-                for (int i = 0; i < 60; i++) Game.Tick(1);
+                // The warning comes with the queue on the island: play in step with the walking guests until it shows.
+                while (Game.WaveTime < 60 || (_island.GetView(BuildingId.Restaurant).ShownState != NeedState.Bottleneck && Game.WaveTime < 150))
+                {
+                    PlayInLockstep(0.05);
+                }
+
+                yield return null;
                 yield return null;
 
                 NeedRowView food = _ui.Needs.Rows[2];
@@ -639,6 +647,71 @@ namespace ResortEmpire.Tests
             {
                 Assert.AreEqual($"Icon_Need_{needs[i]}", _ui.Needs.Rows[i].IconSprite.name);
                 AssertRowColor(_ui.Needs.Rows[i], GreyboxPalette.NeedInProgress);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator NeedIcons_RelaxAndOceanViewHaveIconsToo()
+        {
+            yield return null;
+            Assert.AreEqual("Icon_Need_Relax", UIFactory.GetNeedIcon(NeedId.Relax)?.name, "The Pool's need.");
+            Assert.AreEqual("Icon_Need_OceanView", UIFactory.GetNeedIcon(NeedId.OceanView)?.name, "The Bungalows' need.");
+        }
+
+        [UnityTest]
+        public IEnumerator AShortRowStillShowsTheStateAndTheQueue()
+        {
+            PauseService();
+            Game.StartWave();
+            Game.Tick(Game.Config.wave.incomingDuration + 30);
+            yield return null;
+
+            // With 4 or 5 needs, or under the Sudden rush card, the rows shrink to their compact height.
+            NeedRowView row = _ui.Needs.Rows[0];
+            row.SetLayout(Vector2.zero, new Vector2(280f, NeedRowView.CompactHeight));
+            foreach (RectTransform line in new[] { row.StateRect, row.QueueRect })
+            {
+                Assert.GreaterOrEqual(line.rect.height, 10f, $"{line.name}: room for a line of text.");
+                Assert.GreaterOrEqual(line.offsetMin.y, 0f, $"{line.name}: inside the row, not under it.");
+            }
+
+            Assert.IsNotEmpty(row.StateText);
+            Assert.IsNotEmpty(row.QueueText);
+        }
+
+        [UnityTest]
+        public IEnumerator NoOverloadWarningBeforeTheIslandShowsTheQueue()
+        {
+            // Food 20 on the empty Restaurant turns into a bottleneck. The asset is restored afterwards.
+            int savedFood = Game.Config.waves[0].food;
+            Game.Config.waves[0].food = 20;
+            try
+            {
+                BuildingView restaurant = _island.GetView(BuildingId.Restaurant);
+                NeedRowView food = _ui.Needs.Rows[2];
+                Game.StartWave();
+                Game.Tick(Game.Config.wave.incomingDuration);
+                bool sawWarning = false;
+                while (Game.Phase == GamePhase.WaveActive && Game.WaveTime < 200)
+                {
+                    PlayInLockstep(0.25);
+                    yield return null;
+                    bool warned = food.StateText == GameText.NeedStateLabel(NeedState.Bottleneck, false);
+                    if (restaurant.ShownWaiting <= Game.Config.wave.bottleneckThreshold)
+                    {
+                        Assert.IsFalse(warned, $"{Game.WaveTime:0.0} s: \"Queue growing!\" with only {restaurant.ShownWaiting} in line on the island.");
+                        Assert.AreNotEqual(NeedState.Bottleneck, restaurant.ShownState, "No red glow without a queue.");
+                        Assert.IsFalse(_ui.SpeedUps.IsButtonVisible(BuildingId.Restaurant), "No Speed Up without a queue.");
+                    }
+
+                    sawWarning |= warned;
+                }
+
+                Assert.IsTrue(sawWarning, "Once the queue is there, the warning shows.");
+            }
+            finally
+            {
+                Game.Config.waves[0].food = savedFood;
             }
         }
 
@@ -752,7 +825,13 @@ namespace ResortEmpire.Tests
                 BuildingView restaurant = _island.GetView(BuildingId.Restaurant);
                 Game.StartWave();
                 Game.Tick(Game.Config.wave.incomingDuration);
-                for (int i = 0; i < 60; i++) Game.Tick(1);
+                // The warning comes with the queue on the island: play in step with the walking guests until it shows.
+                while (Game.WaveTime < 60 || (_island.GetView(BuildingId.Restaurant).ShownState != NeedState.Bottleneck && Game.WaveTime < 150))
+                {
+                    PlayInLockstep(0.05);
+                }
+
+                yield return null;
                 yield return null;
 
                 Assert.AreEqual(NeedState.Bottleneck, Game.GetBuildingState(BuildingId.Restaurant));
@@ -873,20 +952,19 @@ namespace ResortEmpire.Tests
         }
 
         [UnityTest]
-        public IEnumerator WaveEvaluation_SlowServiceWithoutAWorkerIsNotPerfectOnTheBarOrTheCard()
+        public IEnumerator WaveEvaluation_SlowServiceWithoutAQueueStaysPerfect()
         {
             Game.StartWave();
             yield return FinishStartedWave();
 
+            // Build doc §4.4 / AC1b: only the wait for a seat counts, never the service time. The Restaurant has no
+            // Worker and serves slowly, but in wave 1 nobody has to queue for a seat there.
             WaveResult result = Game.LastWaveResult;
-            Assert.Less(result.Rating, WaveRating.Perfect, "The Restaurant has no Worker, so its guests were served slowly.");
+            Assert.AreEqual(WaveRating.Perfect, result.Rating, "Nobody waited for a seat.");
             Assert.IsTrue(_island.Guests.TryGetShownSatisfaction(out double shown));
-            Assert.AreEqual(result.Satisfaction, shown, 1e-6, "The live bar counted the slow service like Wave Complete.");
-            Assert.IsFalse(_ui.WaveComplete.PerfectVisible);
-            Assert.AreEqual($"{(int)System.Math.Floor(result.Satisfaction + 1e-6)}%", _ui.WaveComplete.SatisfactionText);
-            Assert.AreEqual(GreyboxPalette.ForRating(result.Rating), _ui.WaveComplete.SatisfactionColor);
-            Assert.AreEqual("Rooms & Drinks went great!", _ui.WaveComplete.WentGreatText);
-            Assert.AreEqual("Food needs a Worker", _ui.WaveComplete.NeedsWorkerText, "The Restaurant had no Worker all wave.");
+            Assert.AreEqual(result.Satisfaction, shown, 1e-6, "The live bar ends on the Wave Complete result.");
+            Assert.IsTrue(_ui.WaveComplete.PerfectVisible);
+            Assert.AreEqual(string.Empty, _ui.WaveComplete.NeedsWorkerText, "No \"needs a Worker\" without a queue.");
             Assert.AreEqual(string.Empty, _ui.WaveComplete.NeedsCapacityText);
         }
 
@@ -1298,7 +1376,23 @@ namespace ResortEmpire.Tests
         }
 
         [UnityTest]
-        public IEnumerator OUR35_InEveryWaveTheGuestsLeaveSoonAfterTheLastService()
+        public IEnumerator AtTheEndOfTheWaveTheGuestsInsideDoNotAllRushOutAtOnce()
+        {
+            GuestCrowdView guests = _island.Guests;
+            Game.StartWave();
+            Game.Tick(Game.Config.wave.incomingDuration);
+            while (Game.Phase == GamePhase.WaveActive && Game.WaveTime < 300) PlayInLockstep(0.05);
+            Assert.AreEqual(GamePhase.WaveResolving, Game.Phase, "The Core has served everyone.");
+
+            int inside = guests.InsideCount;
+            Assume.That(inside, Is.GreaterThanOrEqualTo(1), "Someone walked in shortly before the last service.");
+            guests.FastForward(0.5f);
+            yield return null;
+            Assert.Greater(guests.InsideCount, 0, "The guests still inside sit out their service time instead of all leaving at once.");
+        }
+
+        [UnityTest]
+        public IEnumerator OUR35_InEveryWaveTheGuestsLeaveWithinAServiceTimeOfTheLastService()
         {
             const float step = 0.05f;
             GuestCrowdView guests = _island.Guests;
@@ -1315,7 +1409,9 @@ namespace ResortEmpire.Tests
                     if (Game.Phase != GamePhase.WaveActive) resolving += step;
                 }
 
-                Assert.Less(resolving, 8, $"Wave {wave + 1}: once everyone is served the guests only walk back (OUR-35).");
+                // Every guest sits out its service time, also at the end: the slowest (no Worker) takes the longest.
+                double longest = Game.Config.wave.GetServiceSeconds(false);
+                Assert.Less(resolving, longest + 8, $"Wave {wave + 1}: once everyone is served, the last guests finish their visit and walk back (OUR-35).");
                 Game.ContinueAfterWave();
                 yield return null;
             }
@@ -1396,6 +1492,23 @@ namespace ResortEmpire.Tests
             Assert.AreEqual(WorkerMoveResult.Moved, Game.MoveWorker(BuildingId.Reception, BuildingId.Restaurant));
             yield return null;
             Assert.IsFalse(prompt.IsVisible, "A Worker is there now: the prompt goes away.");
+        }
+
+        [UnityTest]
+        public IEnumerator SuddenRush_TheCardNeverCoversANeedRow()
+        {
+            yield return StartWaveWithSuddenRush();
+            yield return null; // the rows make room in the frame the card appears
+
+            Assert.IsTrue(_ui.SuddenRush.IsVisible);
+            var corners = new Vector3[4];
+            _ui.SuddenRush.Card.GetWorldCorners(corners);
+            float cardTop = corners[1].y;
+            foreach (NeedRowView row in _ui.Needs.Rows.Where(r => r.IsVisible))
+            {
+                row.Rect.GetWorldCorners(corners);
+                Assert.GreaterOrEqual(corners[0].y, cardTop - 0.01f, "Every need row stays above the Sudden rush card.");
+            }
         }
 
         [UnityTest]

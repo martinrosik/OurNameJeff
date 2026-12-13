@@ -19,8 +19,8 @@ namespace ResortEmpire.UI
     {
         private const float SatisfactionTop = 54f;
         private const float RowsTop = SatisfactionTop + SatisfactionMeterView.Height + 6f;
-        private const float RowHeight = 48f;
-        private const float MinRowHeight = 36f;
+        private const float RowHeight = NeedRowView.FullHeight;
+        private const float MinRowHeight = NeedRowView.CompactHeight;
         private const float RowSpacing = 4f;
         private const float RowWidth = 280f;
         private const float RowsBottom = 24f; // room for the hint
@@ -65,6 +65,12 @@ namespace ResortEmpire.UI
         public SatisfactionMeterView Satisfaction => _satisfaction;
         public IReadOnlyList<NeedRowView> Rows => _rows;
 
+        /// <summary>
+        /// Space at the bottom of the panel the rows must leave free, e.g. for the Sudden rush card, which sits over the
+        /// panel's lower part. The rows get shorter so none of them is hidden under it. 0 = only the hint.
+        /// </summary>
+        internal float ReservedBottom { get; set; }
+
         /// <param name="guests">
         /// The walking guests: the rows show each need's numbers as the island shows them
         /// (<see cref="GuestCrowdView.GetShownStatus"/>: seated = guests inside, served = guests that walked out), and the
@@ -88,7 +94,7 @@ namespace ResortEmpire.UI
             for (int i = 0; i < needs.Count && i < _rows.Count; i++)
             {
                 _rows[i].SetLayout(GetRowPosition(i, rowHeight), new Vector2(RowWidth, rowHeight));
-                _rows[i].Show(game, needs[i], shownStatus);
+                _rows[i].Show(game, needs[i], shownStatus, guests != null ? guests.GetShownState : (Func<NeedId, NeedState, NeedState>)null);
             }
 
             for (int i = needs.Count; i < _rows.Count; i++)
@@ -97,12 +103,16 @@ namespace ResortEmpire.UI
             }
         }
 
-        /// <summary>Full height while the rows fit under the satisfaction bar; shorter when more needs take part.</summary>
+        /// <summary>
+        /// Full height while the rows fit under the satisfaction bar; shorter when more needs take part or when
+        /// <see cref="ReservedBottom"/> takes room (the Sudden rush card).
+        /// </summary>
         private float GetRowHeight(int rows)
         {
             float panelHeight = Panel.rect.height;
             if (rows <= 0 || panelHeight <= 0f) return RowHeight;
-            float fit = (panelHeight - RowsTop - RowsBottom) / rows - RowSpacing;
+            float bottom = Mathf.Max(RowsBottom, ReservedBottom + RowSpacing);
+            float fit = (panelHeight - RowsTop - bottom) / rows - RowSpacing;
             return Mathf.Clamp(fit, MinRowHeight, RowHeight);
         }
 

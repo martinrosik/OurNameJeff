@@ -54,9 +54,11 @@ namespace ResortEmpire.UI
             {
                 (Button button, Image tag, TextMeshProUGUI tagText) = Get(building.Id);
                 bool running = game.IsSpeedUpActive(building.Id);
-                bool offered = !running && game.CanSpeedUp(building.Id) && !_owner.Workers.IsOpen;
-
                 BuildingView view = island != null ? island.GetView(building.Id) : null;
+                // Offered over a building that shows its overload (red glow and queue), not one whose guests are still walking.
+                bool overloadShown = island == null || island.Guests == null || view == null || view.ShownState == NeedState.Bottleneck;
+                bool offered = !running && game.CanSpeedUp(building.Id) && overloadShown && !_owner.Workers.IsOpen;
+
                 bool placed = view != null && camera != null && view.gameObject.activeInHierarchy && Place(view, camera, button, tag);
 
                 SetActive(button.gameObject, offered && placed);

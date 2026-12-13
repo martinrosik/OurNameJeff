@@ -45,8 +45,8 @@ The team splits the work by Jira ticket (OUR Sprint 2). Built so far:
   Coins" and UPGRADE NOW greyed (`UpgradeResult.NotEnoughCoins`); LATER works as before
 - **Wave difficulty**: every wave is harder than the one before it (`WaveProgression`)
 - **Tutorial**: a practice wave with speech bubbles in `Tutorial.unity`, then the real game (see [Tutorial](#tutorial))
-- **Guest mood bubbles**: a guest walking out of a building shows a smile, flat face or frown for 2 s, from its delay
-  there: the wait for a seat plus slow service without a Worker (`WaveSatisfaction.GetGuestMood`, sprites drawn at
+- **Guest mood bubbles**: a guest walking out of a building shows a smile, flat face or frown for 2 s, from how long
+  it waited for a seat there, never the service time (`WaveSatisfaction.GetGuestMood`, sprites drawn at
   runtime by `MoodBubbleArt`). Never a number (approved by the designer, design-conflicts rows 12 and 13)
 - **Coins**: every finished wave pays units served × 16 × its rating's multiplier (1★ 0.4 · 2★ 0.6 · 3★ 0.8 · 4★ 1.0 ·
   5★ 1.2 · Perfect 1.3, Build doc §4.8), the Sudden rush's and VIPs' units included. A new game starts at 0. Shown in
@@ -160,6 +160,16 @@ setting goes into the settings class, `PrototypeConfigDefaults` and the asset.
 
 - `Scripts/Game/GameController` owns the `ResortGame` and ticks it.
 - `Scripts/Game/Greybox/*` are the island views (`IslandView`, `BuildingView` with seats and Worker badge, `BoatView`).
+  Seat and queue squares fill when the walking guests get there. The Core counts a unit as queuing the moment it
+  arrives, so its BOTTLENECK can come before the island shows a queue. The island applies the Core's rule to the queue
+  it shows (`GuestCrowdView.GetShownState`): BOTTLENECK only once more than `bottleneckThreshold` (4) guests stand in
+  line there, RECOVERING only while someone still does; otherwise OK. So no "Queue growing!", red glow, warning toast
+  or Speed Up comes early.
+  A guest stays in a building at least its service time, also at the end of the wave: the last guests walk out one
+  by one as they are served, not all at once when the Core finishes.
+- The Wave Needs Panel rows shrink to stay above the Sudden rush card (`NeedsPanelView.ReservedBottom`, down to
+  `NeedRowView.CompactHeight`). Relax and Ocean View have their own icons (`Icon_Need_Relax`, `Icon_Need_OceanView`,
+  in the same white line style as the Figma ones).
 - `Scripts/UI/Greybox/*` is uGUI built from code at runtime: the `GreyboxUI` root plus plain view classes (`HudView`
   today). New screens follow the same pattern; `GreyboxUI.SideArea` is reserved for the needs panel (OUR-37).
   All of it is meant to be replaced by Figma-based prefabs in the art pass.

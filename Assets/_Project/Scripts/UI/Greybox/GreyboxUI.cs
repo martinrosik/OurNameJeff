@@ -39,6 +39,8 @@ namespace ResortEmpire.UI
         [SerializeField] private Sprite roomsIcon;
         [SerializeField] private Sprite drinksIcon;
         [SerializeField] private Sprite foodIcon;
+        [SerializeField] private Sprite relaxIcon;
+        [SerializeField] private Sprite oceanViewIcon;
 
         [Tooltip("The gear on the settings button (white, tinted at runtime).")]
         [SerializeField] private Sprite settingsIcon;
@@ -114,7 +116,7 @@ namespace ResortEmpire.UI
                 return;
             }
 
-            UIFactory.Init(roundedSprite, starSprite, roomsIcon, drinksIcon, foodIcon);
+            UIFactory.Init(roundedSprite, starSprite, roomsIcon, drinksIcon, foodIcon, relaxIcon, oceanViewIcon);
             Build();
             _game = controller.Game;
             _island = FindAnyObjectByType<IslandView>();
@@ -157,10 +159,12 @@ namespace ResortEmpire.UI
             _settings.Refresh(_game);
             // The needs panel shows what the island shows: seats taken by guests inside, served once they walked out,
             // and satisfaction from the guests that walked out.
-            _needs.Refresh(_game, _island != null ? _island.Guests : null);
+            // The Sudden rush card first: while it is up, the needs rows shrink to stay above it.
             _suddenRush.Refresh(_game);
+            _needs.ReservedBottom = _suddenRush.IsVisible ? SuddenRushPromptView.TopFromBottom : 0f;
+            _needs.Refresh(_game, _island != null ? _island.Guests : null);
             _speedUp.Refresh(_game, _island);
-            _stateToast.Refresh(_game);
+            _stateToast.Refresh(_game, _island != null ? _island.Guests : null);
             _workers.Refresh(_game);
             _shop.Refresh(_game);
             _waveComplete.Refresh(_game);

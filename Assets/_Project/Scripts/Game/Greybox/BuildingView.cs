@@ -132,7 +132,8 @@ namespace ResortEmpire.Game
 
         /// <param name="seated">Seats to show as taken; null shows the Core's count.</param>
         /// <param name="waiting">Queue squares to show; null shows the Core's queue.</param>
-        public void Refresh(ResortGame game, int? seated = null, int? waiting = null)
+        /// <param name="state">The state to show (glow), as the island shows it; null uses the Core's.</param>
+        public void Refresh(ResortGame game, int? seated = null, int? waiting = null, NeedState? state = null)
         {
             // Hidden while its building isn't on the island, and shown again once it is (an unlock, or a new game).
             // Area unlock (S9): once it can be unlocked, it shows as a construction site the player can tap.
@@ -154,7 +155,7 @@ namespace ResortEmpire.Game
             body.color = GreyboxPalette.ForBuilding(building);
             nameLabel.text = runtime.Definition.displayName;
 
-            ShowState(game.GetBuildingState(building));
+            ShowState(state ?? game.GetBuildingState(building));
             ShowSeats(runtime.Seats, seated ?? game.GetSeatedCount(building));
             // The queue squares show the guests at the building beyond its seats, the same number as the needs panel (OUR-37).
             ShowQueue(waiting ?? game.GetNeedStatus(runtime.Need).Waiting);
