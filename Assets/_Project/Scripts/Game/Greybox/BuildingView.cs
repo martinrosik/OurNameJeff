@@ -40,6 +40,18 @@ namespace ResortEmpire.Game
         [Tooltip("Building art (placeholder Kenney renders).")]
         [SerializeField] private SpriteRenderer[] art = Array.Empty<SpriteRenderer>();
 
+        [Tooltip("Building upgrades: the building's picture per level (Bld_<Name>_Lv1..3), shown on the first art renderer. Empty keeps the art as it is.")]
+        [SerializeField] private Sprite[] levelSprites = Array.Empty<Sprite>();
+
+        [Tooltip("Width in world units each level picture is drawn at.")]
+        [SerializeField, Min(0.1f)] private float levelSpriteWidth = 1.9f;
+
+        [Tooltip("Tallest a level picture may be drawn, in world units, so it never covers the name above it.")]
+        [SerializeField, Min(0.1f)] private float levelSpriteMaxHeight = 1.75f;
+
+        [Tooltip("Local y the bottom of each level picture stands on, so a taller level grows upwards, not over the seats.")]
+        [SerializeField] private float levelSpriteBottom = -0.4f;
+
         [Tooltip("The patio plate the seats sit on.")]
         [SerializeField] private SpriteRenderer body;
 
@@ -154,6 +166,7 @@ namespace ResortEmpire.Game
 
             body.color = GreyboxPalette.ForBuilding(building);
             nameLabel.text = runtime.Definition.displayName;
+            ShowLevel(runtime.Level);
 
             ShowState(state ?? game.GetBuildingState(building));
             ShowSeats(runtime.Seats, seated ?? game.GetSeatedCount(building));
@@ -162,6 +175,33 @@ namespace ResortEmpire.Game
             ShowWorker(runtime.HasWorker);
             ShowNewWorker(runtime.HasWorker);
             ShowManager(runtime.HasManager);
+        }
+
+        /// <summary>Building upgrades: the level whose picture is shown (0 before the first one).</summary>
+        public int ShownLevel { get; private set; }
+
+        /// <summary>The picture currently drawn for the building, or null when it has no level pictures.</summary>
+        public Sprite ShownSprite => levelSprites.Length > 0 && art.Length > 0 && art[0] != null ? art[0].sprite : null;
+
+        /// <summary>
+        /// Building upgrades: swaps the building's picture for its level's (level 1 at the start, the next one right after
+        /// an upgrade). Each picture is scaled to the same width, and down further if it would be taller than
+        /// <see cref="levelSpriteMaxHeight"/>.
+        /// </summary>
+        private void ShowLevel(int level)
+        {
+            if (level == ShownLevel || levelSprites.Length == 0 || art.Length == 0 || art[0] == null) return;
+            ShownLevel = level;
+            Sprite sprite = levelSprites[Mathf.Clamp(level, 1, levelSprites.Length) - 1];
+            if (sprite == null) return;
+
+            SpriteRenderer renderer = art[0];
+            renderer.sprite = sprite;
+            Vector2 size = sprite.bounds.size;
+            float scale = Mathf.Min(levelSpriteWidth / Mathf.Max(0.01f, size.x), levelSpriteMaxHeight / Mathf.Max(0.01f, size.y));
+            renderer.transform.localScale = new Vector3(scale, scale, 1f);
+            Vector3 position = renderer.transform.localPosition;
+            renderer.transform.localPosition = new Vector3(position.x, levelSpriteBottom + size.y * scale * 0.5f, position.z);
         }
 
         private GameObject _managerBadge;
@@ -294,6 +334,7 @@ namespace ResortEmpire.Game
         private void ShowConstructionSite(ResortGame game)
         {
             body.color = GreyboxPalette.ConstructionSite;
+            if (_sitePlateSize != null) body.size = _sitePlateSize.Value;
             nameLabel.text = GameText.Building(game, building);
             // "Tap to unlock" only between waves (WR6); during a wave it's just a site. Short of Coins it still opens the
             // card, which shows what is missing.
@@ -414,8 +455,21 @@ namespace ResortEmpire.Game
             if (statusBacking != null) statusBacking.enabled = !hasWorker;
         }
 
+        /// <summary>The plate around the seat squares: just wide enough for them, so it hides little of the island.</summary>
+        private const float SeatPlatePadding = 0.12f;
+        private const float SeatPlateHeight = 0.34f;
+        private Vector2? _sitePlateSize;
+
+        private void FitPlate(int seats)
+        {
+            if (body == null || body.drawMode == SpriteDrawMode.Simple) return;
+            if (_sitePlateSize == null) _sitePlateSize = body.size;
+            body.size = new Vector2(seats * SeatSpacing + SeatPlatePadding, SeatPlateHeight);
+        }
+
         private void ShowSeats(int seats, int seated)
         {
+            FitPlate(seats);
             ShownSeats = seats;
             ShownSeated = Mathf.Min(seated, seats);
             while (_seats.Count < seats)

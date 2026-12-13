@@ -181,6 +181,21 @@ setting goes into the settings class, `PrototypeConfigDefaults` and the asset.
   Game/Island/UI roots in `Game.unity`, then rebuilds `Tutorial.unity` from it. `GreyboxArtGenerator` makes the white
   placeholder sprites.
 - Text uses only characters LiberationSans SDF has. No ★ ⚠ ⚡ or ellipsis glyphs.
+- Island art: `Art/Island/Island_Main_Background.png` is the painted island with open sea added around it (640 px
+  left, 1300 px right, 60 px on top), so it fills wide screens. The builder draws it at 112 px per unit, so the island
+  fits left of the side panel and below the top bar. Everything on it is placed in picture pixels of the original
+  756 × 1344 island (`GreyboxSceneBuilder.OnPicture`). Plots: Beach Bar on the upper beach, Hotel (Reception) on the
+  hill to the left below it, Restaurant bottom left (both with name and Worker badge beside them, over the sea, since
+  another building stands right above), Bungalows on the hilltop, Pool bottom right (mirrored, so it faces into the
+  island). Bungalows and the Pool show as construction sites until they unlock. Each building is
+  drawn about as wide as its plot (`GreyboxSceneBuilder.Plot`), so it hides little of the trees around it, and the
+  seat plate is only as wide as its seats.
+- Buildings use `Art/Buildings/Bld_<Name>_Lv1..3.png`. `BuildingView.levelSprites` swaps the picture when the building
+  goes up a level, scaled to the same width (`levelSpriteWidth`) and no taller than `levelSpriteMaxHeight`, standing on
+  `levelSpriteBottom` so a taller level grows upwards.
+- Guests keep to the stone path (`GuestCrowdView.dockPath` and each `DoorSetup.path`): from the dock up to the plaza
+  where the paths meet, then along the building's branch to its door. Between buildings and back to the boat they
+  walk the same branches in reverse.
 - Placeholder art: Kenney CC0 renders in `Art/Kenney/{City,Pirate}`, made with `Scripts/Editor/Art/ModelSpriteRenderer`
   (isometric 30°/45° orthographic bake, `ModelSpriteBake` shader, 3× supersampling, trimmed). To add more, import the
   model temporarily, call `ModelSpriteRenderer.Render(model, colormap, "Assets/_Project/Art/...png")`, set the PNG to

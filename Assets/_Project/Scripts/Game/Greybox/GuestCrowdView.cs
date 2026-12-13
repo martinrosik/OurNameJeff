@@ -44,6 +44,9 @@ namespace ResortEmpire.Game
         [Tooltip("Open space in the middle of the island that every path passes through.")]
         [SerializeField] private Vector3 plazaPosition;
 
+        [Tooltip("The path from the dock to the plaza (local to the island, not counting either end), so guests keep to it.")]
+        [SerializeField] private Vector3[] dockPath = Array.Empty<Vector3>();
+
         [Tooltip("Where a guest walks into a building, relative to it, for buildings without a door setup.")]
         [SerializeField] private Vector3 entranceOffset = new Vector3(0f, -1.1f, 0f);
 
@@ -245,7 +248,7 @@ namespace ResortEmpire.Game
             {
                 if (!_buildings.TryGetValue(runtime.Need, out Building building))
                 {
-                    building = new Building(GetDoor(runtime.Id, island));
+                    building = new Building(GetDoor(runtime.Id, island), GetPath(runtime.Id));
                     _buildings[runtime.Need] = building;
                 }
 
@@ -468,6 +471,9 @@ namespace ResortEmpire.Game
             return origin + (setup != null ? setup.door : entranceOffset);
         }
 
+        private Vector3[] GetPath(BuildingId building) =>
+            Array.Find(doorSetups, d => d != null && d.building == building)?.path ?? Array.Empty<Vector3>();
+
         private bool IsReleased(GuestVisit visit) =>
             _buildings.TryGetValue(visit.Need, out Building b) && b.Status.Arrived > visit.Unit;
 
@@ -539,7 +545,7 @@ namespace ResortEmpire.Game
                     else if (IsReleased(walker.Guest.Visits[walker.NextVisit]))
                     {
                         LeaveBuilding(walker);
-                        StartVisit(walker, via: plazaPosition);
+                        StartVisit(walker);
                     }
 
                     return true;
@@ -558,24 +564,53 @@ namespace ResortEmpire.Game
         private float GetServiceSeconds(GuestVisit visit) =>
             _buildings.TryGetValue(visit.Need, out Building b) ? b.ServiceSeconds : 0f;
 
-        /// <summary>Points the walker at its next building, through the plaza.</summary>
-        private void StartVisit(Walker walker, Vector3 via)
+        /// <summary>
+        /// Points the walker at its next building along the paths: from where it is (the dock, or the building it just
+        /// left) back to the plaza, then out along that building's path to its door.
+        /// </summary>
+        private void StartVisit(Walker walker)
         {
+            Building from = walker.NextVisit > 0 && _buildings.TryGetValue(walker.CurrentVisit.Need, out Building left) ? left : null;
             GuestVisit visit = walker.Guest.Visits[walker.NextVisit++];
             walker.CurrentVisit = visit;
-            Vector3 door = _buildings.TryGetValue(visit.Need, out Building building) ? building.Door : plazaPosition;
-            walker.Target = via + walker.Spread;
-            walker.Waypoints = new[] { door + new Vector3(walker.Spread.x * 0.5f, 0f, 0f) };
-            walker.NextWaypoint = 0;
-            walker.State = WalkerState.Walking;
+            var route = new List<Vector3>();
+            AddToPlaza(route, from);
+            if (_buildings.TryGetValue(visit.Need, out Building building))
+            {
+                route.AddRange(building.Path);
+                route.Add(building.Door);
+            }
+
+            Follow(walker, route);
         }
 
-        /// <summary>Every need met: back across the plaza to the dock, and onto the boat.</summary>
+        /// <summary>Every need met: back along the paths across the plaza to the dock, and onto the boat.</summary>
         private void GoHome(Walker walker)
         {
             walker.GoingHome = true;
-            walker.Target = plazaPosition + walker.Spread;
-            walker.Waypoints = new[] { dockPosition + walker.Spread * 0.5f };
+            Building from = walker.NextVisit > 0 && _buildings.TryGetValue(walker.CurrentVisit.Need, out Building left) ? left : null;
+            var route = new List<Vector3>();
+            AddToPlaza(route, from);
+            for (int i = dockPath.Length - 1; i >= 0; i--) route.Add(dockPath[i]);
+            route.Add(dockPosition);
+            Follow(walker, route);
+        }
+
+        /// <summary>The way to the plaza: up the dock path from the boat, or back along a building's path from its door.</summary>
+        private void AddToPlaza(List<Vector3> route, Building from)
+        {
+            if (from == null) route.AddRange(dockPath);
+            else for (int i = from.Path.Length - 1; i >= 0; i--) route.Add(from.Path[i]);
+            route.Add(plazaPosition);
+        }
+
+        /// <summary>Sends the walker along the route, each guest a little to the side so a group doesn't walk as one sprite.</summary>
+        private static void Follow(Walker walker, List<Vector3> route)
+        {
+            Vector3 offset = walker.Spread * 0.5f;
+            walker.Target = route[0] + offset;
+            walker.Waypoints = new Vector3[route.Count - 1];
+            for (int i = 1; i < route.Count; i++) walker.Waypoints[i - 1] = route[i] + offset;
             walker.NextWaypoint = 0;
             walker.State = WalkerState.Walking;
         }
@@ -649,7 +684,7 @@ namespace ResortEmpire.Game
                 Delay = _nextSpawnDelay,
                 AnimTime = (float)_random.NextDouble(),
             };
-            StartVisit(walker, via: plazaPosition);
+            StartVisit(walker);
             walker.State = WalkerState.Waiting;
             Show(walker, walker.Target - renderer.transform.localPosition);
             _walkers.Add(walker);
@@ -753,6 +788,9 @@ namespace ResortEmpire.Game
 
             [Tooltip("Door position relative to the building.")]
             public Vector3 door;
+
+            [Tooltip("The path from the plaza to the door (local to the island, not counting either end).")]
+            public Vector3[] path = Array.Empty<Vector3>();
         }
 
         private enum WalkerState
@@ -766,9 +804,16 @@ namespace ResortEmpire.Game
 
         private sealed class Building
         {
-            public Building(Vector3 door) => Door = door;
+            public Building(Vector3 door, Vector3[] path)
+            {
+                Door = door;
+                Path = path ?? Array.Empty<Vector3>();
+            }
 
             public Vector3 Door { get; }
+
+            /// <summary>The path from the plaza to the door, not counting either end.</summary>
+            public Vector3[] Path { get; }
             public NeedStatus Status;
             public int Delivered;
             public float ServiceSeconds;
