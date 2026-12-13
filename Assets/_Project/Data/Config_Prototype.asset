@@ -23,7 +23,6 @@ MonoBehaviour:
     growthIfNotHarder: 0.125
     suddenRushEnabled: 1
     suddenRushWave: 2
-    suddenRushChance: 0.5
     suddenRushTime: 45
     suddenRushUnits: 6
     suddenRushDuration: 10

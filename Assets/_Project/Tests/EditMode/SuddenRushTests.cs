@@ -8,8 +8,7 @@ namespace ResortEmpire.Tests
 {
     /// <summary>
     /// Sudden rush (Build doc §4.6, §4.8): at 45 s the building without a Worker gets 6 extra guests over 10 s, on top
-    /// of the wave's demand. Always in wave 2; later waves may get one (suddenRushChance), never wave 1 and never a
-    /// wave that debuts a need (W4, W7). Wave 2: Rooms 12, Drinks 16, Food 10; the Restaurant starts without a Worker.
+    /// of the wave's demand. Only in wave 2 (Build doc §4.2), never in any other wave. Wave 2: Rooms 12, Drinks 16, Food 10; the Restaurant starts without a Worker.
     /// </summary>
     public class SuddenRushTests
     {
@@ -142,36 +141,20 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
-        public void LaterWavesMayHaveOneButNeverWave1OrADebutWave()
+        public void OnlyWave2HasOne()
         {
-            _config.wave.suddenRushChance = 1f;
-            var always = new ResortGame(_config, new FixedRandom(0));
-            Assert.IsFalse(always.HasSuddenRush(0), "Wave 1 never (before the rush wave).");
-            Assert.IsTrue(always.HasSuddenRush(1), "Wave 2 always.");
-            Assert.IsTrue(always.HasSuddenRush(2));
-            Assert.IsFalse(always.HasSuddenRush(3), "Wave 4 debuts Relax.");
-            Assert.IsTrue(always.HasSuddenRush(4));
-            Assert.IsTrue(always.HasSuddenRush(5));
-            Assert.IsFalse(always.HasSuddenRush(6), "Wave 7 debuts Ocean View.");
-            Assert.IsTrue(always.HasSuddenRush(7));
-
-            _config.wave.suddenRushChance = 0f;
-            var never = new ResortGame(_config, new FixedRandom(0));
-            Assert.IsTrue(never.HasSuddenRush(1), "Wave 2 always, whatever the chance.");
-            Assert.IsFalse(never.HasSuddenRush(2));
-            Assert.IsFalse(never.HasSuddenRush(7));
-
-            var noRandom = new ResortGame(_config);
-            _config.wave.suddenRushChance = 1f;
-            Assert.IsFalse(noRandom.HasSuddenRush(2), "Without a random source only the rush wave has one.");
+            var game = new ResortGame(_config, new FixedRandom(0)); // a random source changes nothing
+            for (int wave = 0; wave < _config.waves.Count; wave++)
+            {
+                Assert.AreEqual(wave == 1, game.HasSuddenRush(wave), $"Wave {wave + 1}");
+            }
         }
 
         [Test]
-        public void TheChanceDecidesForLaterWaves()
+        public void ARushWaveThatDebutsANeedHasNone()
         {
-            _config.wave.suddenRushChance = 0.5f;
-            Assert.IsTrue(new ResortGame(_config, new FixedRandom(0.49)).HasSuddenRush(2));
-            Assert.IsFalse(new ResortGame(_config, new FixedRandom(0.51)).HasSuddenRush(2));
+            _config.wave.suddenRushWave = 4; // W4 debuts Relax
+            Assert.IsFalse(new ResortGame(_config).HasSuddenRush(3));
         }
 
         [Test]
@@ -255,9 +238,6 @@ namespace ResortEmpire.Tests
             Assert.That(GameConfigValidator.Validate(_config).Any(e => e.Contains("suddenRushTime")));
 
             _config.wave.suddenRushTime = 45f;
-            _config.wave.suddenRushChance = 1.5f;
-            Assert.That(GameConfigValidator.Validate(_config).Any(e => e.Contains("suddenRushChance")));
-
             _config.wave.suddenRushEnabled = false;
             Assert.IsFalse(GameConfigValidator.Validate(_config).Any(e => e.Contains("Sudden rush")), "Not checked when it is off.");
         }

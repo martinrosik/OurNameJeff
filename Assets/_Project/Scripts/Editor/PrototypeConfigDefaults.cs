@@ -26,7 +26,6 @@ namespace ResortEmpire.Editor
                 bottleneckHysteresis = 3f, // OUR-38 / OUR-39: Build doc §4.8 bottleneck_hysteresis_s
                 suddenRushEnabled = true, // Sudden rush, Build doc §4.6
                 suddenRushWave = 2, // Build doc §4.8 rush_wave
-                suddenRushChance = 0.5f, // not in the Build doc: later waves may have one too
                 suddenRushTime = 45f, // Build doc §4.8 rush_time_s
                 suddenRushUnits = 6, // Build doc §4.8 rush_units
                 suddenRushDuration = 10f, // Build doc §4.8 rush_duration_s

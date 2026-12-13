@@ -26,7 +26,6 @@ namespace ResortEmpire.Core
                 {
                     if (config.wave.suddenRushTime >= config.wave.waveTimer) errors.Add($"Sudden rush: suddenRushTime ({config.wave.suddenRushTime}) must be before waveTimer ({config.wave.waveTimer}), inside the arrivals (Build doc §4.9).");
                     if (config.wave.suddenRushWave < 1) errors.Add($"Sudden rush: suddenRushWave must be at least 1 (is {config.wave.suddenRushWave}).");
-                    if (config.wave.suddenRushChance < 0f || config.wave.suddenRushChance > 1f) errors.Add($"Sudden rush: suddenRushChance must be between 0 and 1 (is {config.wave.suddenRushChance}).");
                     if (config.wave.suddenRushUnits < 1) errors.Add($"Sudden rush: suddenRushUnits must be at least 1 (is {config.wave.suddenRushUnits}).");
                     if (config.wave.suddenRushDuration <= 0f) errors.Add($"Sudden rush: suddenRushDuration must be above 0 s (is {config.wave.suddenRushDuration}).");
                 }
