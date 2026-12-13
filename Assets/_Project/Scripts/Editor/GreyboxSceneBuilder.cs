@@ -21,22 +21,35 @@ namespace ResortEmpire.Editor
     public static class GreyboxSceneBuilder
     {
         private const string GameScenePath = "Assets/_Project/Scenes/Game.unity";
-        private const string KenneyCity = "Assets/_Project/Art/Kenney/City/";
         private const string KenneyPirate = "Assets/_Project/Art/Kenney/Pirate/";
         private const string NeedIcons = "Assets/_Project/Art/Icons/";
 
-        // Island centre sits left of the screen centre: the side panel covers the right ~35 %.
-        private static readonly Vector3 IslandCentre = new Vector3(-3.6f, -0.2f, 0f);
+        // The painted island (Island_Main_Background.png): the 756 x 1344 picture with open sea added around it (640 px
+        // left, 1300 px right, 60 px on top) so it fills wide screens too. At 112 px per unit the island fits the free
+        // area left of the side panel, with the hilltop plot low enough that its building's name clears the top bar.
+        private const string IslandBackground = "Assets/_Project/Art/Island/Island_Main_Background.png";
+        private const float IslandPixelsPerUnit = 112f;
+        private static readonly Vector2 PictureMiddle = new Vector2(708f, 642f); // the background's middle, in picture pixels
+        private static readonly Vector2 PictureAnchor = new Vector2(380f, 280f); // the hilltop plot, in picture pixels...
+        private static readonly Vector2 AnchorOnScreen = new Vector2(-3.2f, 2.33f); // ...and where it sits in the world
+
+        /// <summary>A point on the island picture (pixels from its top left, before the sea was added) in island space.</summary>
+        private static Vector3 OnPicture(float x, float y) => new Vector3(
+            AnchorOnScreen.x + (x - PictureAnchor.x) / IslandPixelsPerUnit,
+            AnchorOnScreen.y - (y - PictureAnchor.y) / IslandPixelsPerUnit,
+            0f);
+
+        // Building pictures per level (Bld_<Name>_Lv1..3). Each is drawn about as wide as its plot (see Plot), no
+        // taller than 1.1 times that, standing on the plot's front edge, so it covers little of the trees around it.
+        private const string BuildingArt = "Assets/_Project/Art/Buildings/";
+        private const float BuildingMaxAspect = 1.1f;
+        private const float BuildingBottom = -0.42f; // times the width, below the plot's middle
 
         // Building layout (local to the building): name, art, a patio plate with the seats underneath.
         // OUR-38 will add the queue below the plate (around y -1.1).
         private static readonly Vector2 PlateSize = new Vector2(2.3f, 0.5f);
-        private const float PlateY = -0.5f;
-        private const float ArtY = 0.42f;
-        private const float NameY = 1.5f;
-        private const float StatusY = 1.18f;
 
-        private const int DecorOrder = 2;
+        private const int BackgroundOrder = 0;
         private const int PlateOrder = 5;
         private const int ArtOrder = 6;
         private const int GuestOrder = 7;
@@ -115,20 +128,10 @@ namespace ResortEmpire.Editor
             var island = root.AddComponent<IslandView>();
             SetReference(island, "controller", controller);
 
-            Shape(root.transform, "Sand", GreyboxArtGenerator.Circle, GreyboxPalette.Sand, IslandCentre, new Vector2(10.6f, 8.2f), 0);
-            Shape(root.transform, "Grass", GreyboxArtGenerator.Circle, GreyboxPalette.Grass, IslandCentre + new Vector3(-0.1f, 0.35f, 0f), new Vector2(8.6f, 6.1f), 1);
-
-            var decor = new GameObject("Decor").transform;
-            decor.SetParent(root.transform, false);
-            Art(decor, "Palm", KenneyPirate + "palm-detailed-straight.png", IslandCentre + new Vector3(-4.45f, 0.1f, 0f), 0.95f, DecorOrder);
-            Art(decor, "Palm", KenneyPirate + "palm-detailed-bend.png", IslandCentre + new Vector3(4.45f, -0.1f, 0f), 0.95f, DecorOrder);
-            Art(decor, "Palm", KenneyPirate + "palm-bend.png", IslandCentre + new Vector3(3.75f, -2.55f, 0f), 0.85f, DecorOrder);
-            Art(decor, "Palm", KenneyPirate + "palm-straight.png", IslandCentre + new Vector3(-3.75f, -2.45f, 0f), 0.95f, DecorOrder);
-            Art(decor, "Rocks", KenneyPirate + "rocks-sand-a.png", IslandCentre + new Vector3(-1.1f, -3.45f, 0f), 0.75f, DecorOrder);
-            Art(decor, "Rocks", KenneyPirate + "rocks-sand-a.png", IslandCentre + new Vector3(4.35f, -1.55f, 0f), 0.55f, DecorOrder);
-            Art(decor, "Bush", KenneyPirate + "grass-plant.png", IslandCentre + new Vector3(-1.5f, 3.15f, 0f), 0.6f, DecorOrder);
-            Art(decor, "Bush", KenneyPirate + "grass-plant.png", IslandCentre + new Vector3(1.5f, 3.2f, 0f), 0.55f, DecorOrder);
-            Art(decor, "Dock", KenneyPirate + "structure-platform-dock.png", IslandCentre + new Vector3(0.25f, -3.55f, 0f), 1.15f, DecorOrder);
+            // The painted island already has its own beach, trees, rocks and dock.
+            var background = AssetDatabase.LoadAssetAtPath<Sprite>(IslandBackground);
+            float backgroundWidth = background != null ? background.texture.width / IslandPixelsPerUnit : 1f;
+            Art(root.transform, "Background", IslandBackground, OnPicture(PictureMiddle.x, PictureMiddle.y), backgroundWidth, BackgroundOrder);
 
             foreach (BuildingDefinition definition in config.buildings)
             {
@@ -140,8 +143,8 @@ namespace ResortEmpire.Editor
             var boat = boatObject.AddComponent<BoatView>();
             GameObject ship = Art(boatObject.transform, "Ship", KenneyPirate + "ship-small.png", Vector3.zero, 1.3f, 4).gameObject;
             SetReference(boat, "visual", ship);
-            SetVector3(boat, "dockPosition", IslandCentre + new Vector3(1.5f, -3.85f, 0f));
-            SetVector3(boat, "seaPosition", IslandCentre + new Vector3(5.2f, -6.4f, 0f));
+            SetVector3(boat, "dockPosition", OnPicture(645f, 1060f));
+            SetVector3(boat, "seaPosition", OnPicture(1000f, 1420f));
             SetReference(island, "boat", boat);
 
             BuildGuests(root.transform, island);
@@ -155,16 +158,27 @@ namespace ResortEmpire.Editor
             var guests = guestsObject.AddComponent<GuestCrowdView>();
 
             var so = new SerializedObject(guests);
-            so.FindProperty("dockPosition").vector3Value = IslandCentre + new Vector3(0.2f, -3.1f, 0f);
-            so.FindProperty("plazaPosition").vector3Value = IslandCentre + new Vector3(-0.4f, -0.6f, 0f);
+            // Guests step off on the dock and keep to the stone path: up from the beach to the plaza where the paths
+            // meet, then along each building's branch to its door (points in picture pixels, see OnPicture).
+            so.FindProperty("dockPosition").vector3Value = OnPicture(468f, 948f);
+            so.FindProperty("plazaPosition").vector3Value = OnPicture(375f, 607f);
+            // Up the stepping stones from the dock, then the main path past the stairs to the plaza (traced on the picture).
+            SetPoints(so.FindProperty("dockPath"), OnPicture(440f, 930f), OnPicture(418f, 905f), OnPicture(393f, 890f), OnPicture(366f, 870f), OnPicture(350f, 845f), OnPicture(352f, 820f), OnPicture(362f, 795f), OnPicture(360f, 770f), OnPicture(348f, 745f), OnPicture(335f, 715f), OnPicture(338f, 690f), OnPicture(345f, 665f), OnPicture(360f, 635f));
             so.FindProperty("sortingOrder").intValue = GuestOrder;
 
-            // Doors: under the seats, and beside the Beach Bar so guests stay off the dock.
+            // The plaza sits on the ring of path around the small hill in the middle; every branch starts from the ring.
             var doors = new[]
             {
-                (BuildingId.Reception, new Vector3(0f, -1.1f, 0f)),
-                (BuildingId.Restaurant, new Vector3(0.3f, -1.1f, 0f)),
-                (BuildingId.BeachBar, new Vector3(-1.35f, -0.45f, 0f)),
+                // Hotel, on the hill to the left: round the ring's left side, then west to the fenced plot.
+                (BuildingId.Reception, OnPicture(232f, 515f), new[] { OnPicture(330f, 608f), OnPicture(303f, 595f), OnPicture(300f, 565f), OnPicture(300f, 545f), OnPicture(285f, 530f), OnPicture(258f, 515f) }),
+                // Beach Bar, on the upper beach: the same way, then north up to the fenced plot on the sand.
+                (BuildingId.BeachBar, OnPicture(242f, 470f), new[] { OnPicture(330f, 608f), OnPicture(303f, 595f), OnPicture(300f, 565f), OnPicture(300f, 545f), OnPicture(285f, 530f), OnPicture(258f, 515f), OnPicture(240f, 495f) }),
+                // Restaurant, bottom left: the branch down the slope to the stone-walled plot.
+                (BuildingId.Restaurant, OnPicture(238f, 715f), new[] { OnPicture(330f, 608f), OnPicture(300f, 640f), OnPicture(278f, 668f), OnPicture(258f, 692f) }),
+                // Pool, bottom right: east, then over the stepping stones across the stream.
+                (BuildingId.Pool, OnPicture(505f, 712f), new[] { OnPicture(430f, 605f), OnPicture(450f, 640f), OnPicture(465f, 670f), OnPicture(482f, 690f) }),
+                // Bungalows: round the ring's right side, then the winding path and the stairs up the hill.
+                (BuildingId.Bungalows, OnPicture(472f, 305f), new[] { OnPicture(420f, 605f), OnPicture(432f, 575f), OnPicture(425f, 545f), OnPicture(410f, 525f), OnPicture(405f, 505f), OnPicture(427f, 467f), OnPicture(440f, 447f), OnPicture(457f, 427f), OnPicture(477f, 413f), OnPicture(487f, 397f), OnPicture(483f, 383f), OnPicture(467f, 373f), OnPicture(447f, 363f), OnPicture(427f, 355f), OnPicture(413f, 347f), OnPicture(407f, 335f), OnPicture(417f, 325f), OnPicture(440f, 320f), OnPicture(460f, 318f) }),
             };
             SerializedProperty doorsProperty = so.FindProperty("doorSetups");
             doorsProperty.arraySize = doors.Length;
@@ -172,7 +186,8 @@ namespace ResortEmpire.Editor
             {
                 SerializedProperty door = doorsProperty.GetArrayElementAtIndex(i);
                 door.FindPropertyRelative("building").enumValueIndex = (int)doors[i].Item1;
-                door.FindPropertyRelative("door").vector3Value = doors[i].Item2;
+                door.FindPropertyRelative("door").vector3Value = doors[i].Item2 - BuildingPosition(doors[i].Item1);
+                SetPoints(door.FindPropertyRelative("path"), doors[i].Item3);
             }
 
             List<GuestLook> looks = LoadGuestLooks();
@@ -226,6 +241,15 @@ namespace ResortEmpire.Editor
             return looks;
         }
 
+        private static void SetPoints(SerializedProperty array, params Vector3[] points)
+        {
+            array.arraySize = points.Length;
+            for (int i = 0; i < points.Length; i++)
+            {
+                array.GetArrayElementAtIndex(i).vector3Value = points[i];
+            }
+        }
+
         private static void SetSprites(SerializedProperty array, Sprite[] sprites)
         {
             array.arraySize = sprites.Length;
@@ -239,29 +263,58 @@ namespace ResortEmpire.Editor
         {
             var root = new GameObject($"Building_{definition.building}");
             root.transform.SetParent(parent, false);
-            root.transform.localPosition = IslandCentre + Offset(definition.building);
+            PlotLayout plot = Plot(definition.building);
+            root.transform.localPosition = plot.Position;
 
             var view = root.AddComponent<BuildingView>();
 
-            List<SpriteRenderer> art = BuildArt(root.transform, definition.building);
+            // Sizes from the level pictures: level 1 sets the seats and badge, the tallest level where the name goes.
+            Sprite[] levels = LoadLevelSprites(definition.building);
+            float width = plot.Width;
+            float bottom = BuildingBottom * width;
+            float firstHeight = levels.Length > 0 ? DrawnHeight(levels[0], width) : width * 0.8f;
+            float tallest = firstHeight;
+            foreach (Sprite level in levels) tallest = Mathf.Max(tallest, DrawnHeight(level, width));
 
-            // OUR-50: the seats sit on this plate (one square per seat, created by BuildingView).
-            SpriteRenderer plate = Sliced(root.transform, "Plate", GreyboxPalette.ForBuilding(definition.building), new Vector3(0f, PlateY, 0f), PlateSize, PlateOrder);
+            List<SpriteRenderer> art = BuildArt(root.transform, definition.building, width, bottom + firstHeight * 0.5f);
+            foreach (SpriteRenderer picture in art) picture.flipX = plot.Mirrored; // kept when BuildingView swaps the level
+
+            // OUR-50: the seats sit on this plate (one square per seat, created by BuildingView), at the building's front.
+            float plateY = bottom + 0.05f;
+            SpriteRenderer plate = Sliced(root.transform, "Plate", GreyboxPalette.ForBuilding(definition.building), new Vector3(plot.SeatsShift, plateY, 0f), PlateSize, PlateOrder);
             var markers = new GameObject("Seats").transform;
             markers.SetParent(root.transform, false);
+            markers.localPosition = new Vector3(plot.SeatsShift, 0f, 0f);
 
-            // OUR-48: Worker badge ("W" / grey "-") and the "No Worker" label.
-            SpriteRenderer badge = Shape(root.transform, "WorkerBadge", GreyboxArtGenerator.Circle, GreyboxPalette.WorkerOn, new Vector3(1.0f, 0.95f, 0f), new Vector2(0.46f, 0.46f), BadgeOrder);
+            // OUR-48: Worker badge ("W" / grey "-") and the "No Worker" label. On the name's side when the name is beside
+            // the building, away from the building next to it.
+            SpriteRenderer badge = Shape(root.transform, "WorkerBadge", GreyboxArtGenerator.Circle, GreyboxPalette.WorkerOn, new Vector3((plot.NameBeside ? -1f : 1f) * (width * 0.5f + 0.1f), bottom + firstHeight - 0.15f, 0f), new Vector2(0.46f, 0.46f), BadgeOrder);
             TMP_Text workerLabel = Label(badge.transform, "WorkerLabel", "W", 2.8f, Color.white, Vector3.zero, new Vector2(1f, 1f), FontStyles.Bold);
             workerLabel.transform.parent.localScale = new Vector3(1f / 0.46f, 1f / 0.46f, 1f);
 
-            Sliced(root.transform, "NameBacking", WithAlpha(GreyboxPalette.Paper, 0.85f), new Vector3(0f, NameY, 0f), new Vector2(2.1f, 0.34f), LabelBackingOrder);
-            TMP_Text nameLabel = Label(root.transform, "Name", definition.displayName, 3.0f, GreyboxPalette.Ink, new Vector3(0f, NameY, 0f), new Vector2(2.4f, 0.4f), FontStyles.Bold);
-            SpriteRenderer statusBacking = Sliced(root.transform, "StatusBacking", WithAlpha(GreyboxPalette.Paper, 0.85f), new Vector3(0f, StatusY, 0f), new Vector2(1.9f, 0.28f), LabelBackingOrder);
-            TMP_Text status = Label(root.transform, "Status", string.Empty, 2.5f, GreyboxPalette.Warning, new Vector3(0f, StatusY, 0f), new Vector2(2.2f, 0.35f), FontStyles.Bold);
+            // The name above the tallest level, or beside the building where the plot above is too close (see Plot).
+            Vector3 namePosition = plot.NameBeside
+                ? new Vector3(-width * 0.5f - 0.95f, bottom + firstHeight * 0.6f, 0f)
+                : new Vector3(0f, bottom + tallest + 0.22f, 0f);
+            Vector3 statusPosition = namePosition + new Vector3(0f, -0.32f, 0f);
+            Sliced(root.transform, "NameBacking", WithAlpha(GreyboxPalette.Paper, 0.85f), namePosition, new Vector2(1.8f, 0.34f), LabelBackingOrder);
+            TMP_Text nameLabel = Label(root.transform, "Name", definition.displayName, 2.8f, GreyboxPalette.Ink, namePosition, new Vector2(2.1f, 0.4f), FontStyles.Bold);
+            SpriteRenderer statusBacking = Sliced(root.transform, "StatusBacking", WithAlpha(GreyboxPalette.Paper, 0.85f), statusPosition, new Vector2(1.7f, 0.28f), LabelBackingOrder);
+            TMP_Text status = Label(root.transform, "Status", string.Empty, 2.4f, GreyboxPalette.Warning, statusPosition, new Vector2(2.0f, 0.35f), FontStyles.Bold);
 
             var so = new SerializedObject(view);
             so.FindProperty("building").enumValueIndex = (int)definition.building;
+            SerializedProperty levelsProperty = so.FindProperty("levelSprites");
+            levelsProperty.arraySize = levels.Length;
+            for (int i = 0; i < levels.Length; i++)
+            {
+                levelsProperty.GetArrayElementAtIndex(i).objectReferenceValue = levels[i];
+            }
+
+            so.FindProperty("levelSpriteWidth").floatValue = width;
+            so.FindProperty("levelSpriteMaxHeight").floatValue = width * BuildingMaxAspect;
+            so.FindProperty("levelSpriteBottom").floatValue = bottom;
+            so.FindProperty("queueY").floatValue = plateY - 0.4f;
             SerializedProperty artProperty = so.FindProperty("art");
             artProperty.arraySize = art.Count;
             for (int i = 0; i < art.Count; i++)
@@ -270,7 +323,7 @@ namespace ResortEmpire.Editor
             }
 
             so.FindProperty("body").objectReferenceValue = plate;
-            so.FindProperty("seatY").floatValue = PlateY;
+            so.FindProperty("seatY").floatValue = plateY;
             so.FindProperty("workerBadge").objectReferenceValue = badge;
             so.FindProperty("workerLabel").objectReferenceValue = workerLabel;
             so.FindProperty("nameLabel").objectReferenceValue = nameLabel;
@@ -281,52 +334,82 @@ namespace ResortEmpire.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        /// <summary>Placeholder art per building (Kenney CC0 renders, see Art/Kenney).</summary>
-        private static List<SpriteRenderer> BuildArt(Transform parent, BuildingId building)
+        /// <summary>The building's level 1 picture; BuildingView swaps it for the next level's after an upgrade.</summary>
+        private static List<SpriteRenderer> BuildArt(Transform parent, BuildingId building, float width, float y)
         {
-            var art = new List<SpriteRenderer>();
-            switch (building)
+            return new List<SpriteRenderer>
             {
-                case BuildingId.Reception:
-                    art.Add(Art(parent, "Art", KenneyCity + "building-type-e.png", new Vector3(0f, ArtY, 0f), 2.1f, ArtOrder));
-                    break;
-                case BuildingId.Restaurant:
-                    art.Add(Art(parent, "Art", KenneyCity + "building-type-q.png", new Vector3(0f, ArtY, 0f), 2.0f, ArtOrder));
-                    break;
-                case BuildingId.BeachBar:
-                    art.Add(Art(parent, "Art", KenneyPirate + "structure-roof.png", new Vector3(0f, ArtY, 0f), 1.45f, ArtOrder));
-                    break;
-                // Area unlocks (S9): greybox stand-ins until their art exists. Pool: a blue water basin in a light rim.
-                case BuildingId.Pool:
-                    art.Add(Sliced(parent, "Rim", GreyboxPalette.Paper, new Vector3(0f, ArtY - 0.05f, 0f), new Vector2(1.9f, 0.95f), ArtOrder));
-                    art.Add(Sliced(parent, "Art", GreyboxPalette.ForBuilding(BuildingId.Pool), new Vector3(0f, ArtY - 0.05f, 0f), new Vector2(1.7f, 0.75f), ArtOrder + 1));
-                    break;
-                // Bungalows: two small roofed huts side by side.
-                case BuildingId.Bungalows:
-                    art.Add(Art(parent, "Art", KenneyPirate + "structure-roof.png", new Vector3(-0.5f, ArtY, 0f), 0.95f, ArtOrder));
-                    art.Add(Art(parent, "Art", KenneyPirate + "structure-roof.png", new Vector3(0.5f, ArtY, 0f), 0.95f, ArtOrder));
-                    break;
-                default:
-                    Debug.LogWarning($"No placeholder art for {building} yet; add a case in GreyboxSceneBuilder.BuildArt.");
-                    break;
-            }
-
-            return art;
+                Art(parent, "Art", $"{BuildingArt}Bld_{building}_Lv1.png", new Vector3(0f, y, 0f), width, ArtOrder),
+            };
         }
 
-        /// <summary>Where each building stands on the island (relative to its centre).</summary>
-        private static Vector3 Offset(BuildingId building)
+        /// <summary>How tall a level picture is drawn at this width (BuildingView scales it the same way).</summary>
+        private static float DrawnHeight(Sprite sprite, float width)
+        {
+            Vector2 size = sprite.bounds.size;
+            float scale = Mathf.Min(width / size.x, width * BuildingMaxAspect / size.y);
+            return size.y * scale;
+        }
+
+        /// <summary>Bld_&lt;Name&gt;_Lv1, _Lv2, ... for as many levels as there are pictures (see CONTRIBUTING asset naming).</summary>
+        private static Sprite[] LoadLevelSprites(BuildingId building)
+        {
+            var sprites = new List<Sprite>();
+            for (int level = 1; ; level++)
+            {
+                var sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{BuildingArt}Bld_{building}_Lv{level}.png");
+                if (sprite == null) break;
+                sprites.Add(sprite);
+            }
+
+            if (sprites.Count == 0) Debug.LogWarning($"No level pictures {BuildingArt}Bld_{building}_Lv1.png yet.");
+            return sprites.ToArray();
+        }
+
+        /// <summary>
+        /// Where each building stands: the middle of its plot on the painted island (picture pixels) and the plot's width.
+        /// Beach Bar on the upper beach, Hotel (Reception) on the hill to the left below it, Restaurant bottom left,
+        /// Bungalows on the hilltop and the Pool bottom right; the last two show as construction sites until they unlock
+        /// (S9). The Hotel's and the Restaurant's names go beside them, over the sea, since another building stands
+        /// right above each; the Beach Bar's seats sit a little to the right, off the Hotel's roof. The Pool is
+        /// mirrored so its slide points into the island; the Restaurant stands up and left of its plot's middle so the
+        /// tree below it stays in view.
+        /// </summary>
+        private static PlotLayout Plot(BuildingId building)
         {
             switch (building)
             {
-                case BuildingId.Reception: return new Vector3(0f, 1.55f, 0f);
-                case BuildingId.Restaurant: return new Vector3(-3.0f, 1.4f, 0f);
-                case BuildingId.BeachBar: return new Vector3(1.9f, -1.9f, 0f);
-                // Area unlocks (S9): a construction site here until the player unlocks it.
-                case BuildingId.Pool: return new Vector3(3.0f, 1.4f, 0f);
-                case BuildingId.Bungalows: return new Vector3(-2.0f, -1.9f, 0f);
-                default: return Vector3.zero;
+                case BuildingId.Reception: return new PlotLayout(OnPicture(160f, 535f), 1.3f, nameBeside: true);
+                case BuildingId.BeachBar: return new PlotLayout(OnPicture(250f, 425f), 1.5f, seatsShift: 0.6f);
+                case BuildingId.Restaurant: return new PlotLayout(OnPicture(172f, 748f), 1.6f, nameBeside: true);
+                case BuildingId.Pool: return new PlotLayout(OnPicture(556f, 748f), 1.4f, mirrored: true);
+                case BuildingId.Bungalows: return new PlotLayout(OnPicture(507f, 282f), 1.25f);
+                default: return new PlotLayout(OnPicture(360f, 620f), 1.4f);
             }
+        }
+
+        private static Vector3 BuildingPosition(BuildingId building) => Plot(building).Position;
+
+        private readonly struct PlotLayout
+        {
+            public PlotLayout(Vector3 position, float width, bool nameBeside = false, bool mirrored = false, float seatsShift = 0f)
+            {
+                SeatsShift = seatsShift;
+                Position = position;
+                Width = width;
+                NameBeside = nameBeside;
+                Mirrored = mirrored;
+            }
+
+            public Vector3 Position { get; }
+            public float Width { get; }
+            public bool NameBeside { get; }
+
+            /// <summary>How far right of the building's middle its seats and queue sit, to keep them off a building below.</summary>
+            public float SeatsShift { get; }
+
+            /// <summary>The pictures are drawn mirrored, so the building faces into the island instead of over its edge.</summary>
+            public bool Mirrored { get; }
         }
 
         /// <summary>A need's icon for the side panels, named like <c>Icon_Need_Food.png</c> (see CONTRIBUTING asset naming).</summary>
